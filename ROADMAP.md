@@ -6,6 +6,12 @@ what actually works today.
 ## Done
 
 - [x] USB mirroring with in-process H.264 decode
+- [x] Async connection startup (non-blocking)
+- [x] Persistent settings (mode, profile, window geometry)
+- [x] Drag-and-drop file transfer
+- [x] Inline screenshot preview
+- [x] Expanded keyboard mapping (function keys, modifiers, media keys, etc.)
+- [x] Opt-in clipboard auto-sync toggle
 - [x] Keyboard, mouse, touch, scroll and navigation-key injection
 - [x] Quality profiles mapped to real encoder settings
 - [x] Device tracking and USB → Wi-Fi fallback
@@ -21,16 +27,19 @@ what actually works today.
 
 - [ ] **Wireless end-to-end test.** Enable `adb tcpip`, verify streaming and
       input over Wi-Fi, measure latency, then mark it supported.
-- [ ] **Asynchronous session start.** Move `ScrcpyServer::start()` to a worker
-      so the UI does not freeze for 1–3 s.
-- [ ] **Drag and drop file transfer.** The `adb push` path exists; wire it to
-      `DropArea` and show progress.
-- [ ] **Screenshot preview.** Show the capture inline with "Open" / "Copy path".
-- [ ] **Clipboard auto-sync toggle.** Opt-in device → host sync for users whose
-      devices permit clipboard reads, with a size cap and no logging.
-- [ ] **Persist settings.** Remember profile, mode and window geometry with
-      `QSettings`.
-- [ ] **Better key mapping.** Media keys, function keys, AltGr and dead keys.
+- [x] **Asynchronous session start.** `ScrcpyServer::start()` now uses a QTimer
+      to probe for the handshake instead of blocking the UI thread.
+- [x] **Drag and drop file transfer.** `DropArea` added to `VideoStage.qml`.
+      Files dropped onto the video area are pushed to `/sdcard/Download`.
+- [x] **Screenshot preview.** Inline `Image` preview in `ToolsPage.qml`.
+      Shows the last screenshot at 120px height.
+- [x] **Clipboard auto-sync toggle.** Opt-in toggle in ToolsPage with 5s poll.
+      Documents that Android may block clipboard reads for shell user.
+- [x] **Persist settings.** `QSettings` stores connection mode, quality
+      profile, and window geometry.
+- [x] **Better key mapping.** Added function keys (F1–F12), modifiers
+      (Shift, Ctrl, Alt, AltGr, Meta), media keys, volume keys, punctuation,
+      navigation, and special characters.
 
 ## Later
 
