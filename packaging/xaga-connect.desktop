@@ -2,10 +2,12 @@
 Type=Application
 Name=Xaga Connect
 GenericName=Android Screen Mirror
-Comment=Mirror and control an Android device over USB or Wi-Fi
+Comment=Connect, control, and mirror your Android device from Linux
 Exec=xaga-connect
-Icon=phone
+Icon=xaga-connect
 Terminal=false
-Categories=Utility;Network;
-Keywords=android;adb;scrcpy;mirror;remote;
+Categories=Utility;
+Keywords=android;adb;scrcpy;mirror;remote;phone;
 StartupWMClass=xaga-connect
+StartupNotify=true
+

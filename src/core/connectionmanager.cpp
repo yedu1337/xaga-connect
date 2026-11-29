@@ -385,8 +385,8 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
             m_control.injectKey(224, false, 0);
             setVolume(5);
             sendClipboard(QStringLiteral("xaga-clipboard-selftest"));
-            takeScreenshot(QUrl::fromLocalFile(QStringLiteral("/tmp/opencode/xaga-shot.png")));
-            sendFile(QUrl::fromLocalFile(QStringLiteral("/tmp/opencode/xaga-send-test.txt")));
+            takeScreenshot(QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/xaga-shot.png")));
+            sendFile(QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/xaga-send-test.txt")));
             QTimer::singleShot(2500, this, &ConnectionManager::pullClipboard);
             qInfo() << "[selftest] key + volume + clipboard + screenshot";
         }

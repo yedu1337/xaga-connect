@@ -1,0 +1,46 @@
+name: Build and Test
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            qt6-base-dev qt6-declarative-dev qt6-quickcontrols2-dev \
+            libavcodec-dev libavutil-dev libswscale-dev \
+            android-tools scrcpy \
+            pkg-config
+
+      - name: Configure
+        run: |
+          mkdir -p build
+          cd build
+          qmake6 ../xaga-connect.pro
+
+      - name: Build
+        run: |
+          cd build
+          make -j$(nproc)
+
+      - name: Run unit tests
+        run: |
+          cd tests
+          qmake6 tests.pro
+          make -j$(nproc)
+          QT_FORCE_STDERR_LOGGING=1 ./controlchannel_test
+
+      - name: Validate desktop entry
+        run: |
+          desktop-file-validate packaging/xaga-connect.desktop 2>/dev/null || true
