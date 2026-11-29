@@ -13,6 +13,7 @@
 #include "adb.h"
 #include "scrcpyserver.h"
 #include "videostream.h"
+#include "audiostream.h"
 #include "controlchannel.h"
 #include "profiles.h"
 
@@ -54,6 +55,7 @@ class ConnectionManager : public QObject
     Q_PROPERTY(int volumeMax READ volumeMax NOTIFY volumeChanged)
     Q_PROPERTY(bool volumeLocked READ volumeLocked NOTIFY volumeChanged)
     Q_PROPERTY(bool screenOn READ screenOn WRITE setScreenOn NOTIFY screenOnChanged)
+    Q_PROPERTY(QString audioMode READ audioMode WRITE setAudioMode NOTIFY audioModeChanged)
     Q_PROPERTY(bool clipboardSyncEnabled READ clipboardSyncEnabled WRITE setClipboardSyncEnabled NOTIFY clipboardSyncEnabledChanged)
     Q_PROPERTY(QString lastAction READ lastAction NOTIFY lastActionChanged)
     Q_PROPERTY(QString lastScreenshot READ lastScreenshot NOTIFY lastActionChanged)
@@ -95,6 +97,8 @@ public:
     bool volumeLocked() const { return m_volumeLocked; }
     bool screenOn() const { return m_screenOn; }
     void setScreenOn(bool on);
+    QString audioMode() const { return m_audioMode; }
+    void setAudioMode(const QString &mode);
     QString lastAction() const { return m_lastAction; }
     QString lastScreenshot() const { return m_lastScreenshot; }
     QString transferStatus() const { return m_transferStatus; }
@@ -120,6 +124,7 @@ public slots:
     void setCustomSettings(int maxSize, int maxFps, int bitRate);
 
     void handleKey(int key, bool down, int modifiers);
+    void handleAndroidKey(int keycode, bool down, int modifiers);
     void handleText(const QString &text);
     void handleTouch(int action, double x, double y, int buttons,
                      int actionButton, double pressure);
@@ -157,6 +162,7 @@ signals:
     void deviceStatusChanged();
     void volumeChanged();
     void screenOnChanged();
+    void audioModeChanged();
     void clipboardSyncEnabledChanged();
     void lastActionChanged();
     void transferStatusChanged();
@@ -212,6 +218,7 @@ private:
     int m_volumeStepsRemaining = 0;
     bool m_volumeStepUp = true;
     bool m_screenOn = true;
+    QString m_audioMode = QStringLiteral("phone");
     QString m_lastAction;
     QString m_lastScreenshot;
     bool m_clipboardSyncEnabled = false;
@@ -229,6 +236,7 @@ private:
 
     ScrcpyServer m_server;
     VideoStream m_video;
+    AudioStream m_audio;
     ControlChannel m_control;
 
     QProcess m_track;

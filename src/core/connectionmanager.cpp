@@ -352,6 +352,9 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
     m_deviceName = m_deviceModel;
     emit deviceChanged();
 
+    m_params.audio = (m_audioMode == QLatin1String("laptop"));
+    m_params.audioSource = (m_audioMode == QLatin1String("laptop")) ? QStringLiteral("output") : QStringLiteral("playback");
+
     setState(QStringLiteral("connecting"));
     m_connectingSince.start();
 
@@ -371,6 +374,14 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
 
         m_control.setFd(controlFd);
         m_video.start(videoFd, m_server.codecId());
+
+        // Start audio if laptop mode
+        if (m_audioMode == QLatin1String("laptop")) {
+            const int audioFd = m_server.takeAudioFd();
+            if (audioFd >= 0) {
+                m_audio.start(audioFd);
+            }
+        }
 
         setTransport(isUsb ? QStringLiteral("usb") : QStringLiteral("wireless"));
         setState(QStringLiteral("streaming"));
@@ -408,6 +419,7 @@ void ConnectionManager::stopSession(const QString &reason)
     m_clipboardSyncTimer.stop();
 
     m_video.stop();
+    m_audio.stop();
     m_control.close();
     m_server.stop();
 
@@ -665,6 +677,13 @@ void ConnectionManager::handleKey(int key, bool down, int modifiers)
     m_control.injectKey(code, down, androidMeta(modifiers));
 }
 
+void ConnectionManager::handleAndroidKey(int keycode, bool down, int modifiers)
+{
+    if (!m_control.isOpen())
+        return;
+    m_control.injectKey(keycode, down, androidMeta(modifiers));
+}
+
 void ConnectionManager::handleText(const QString &text)
 {
     m_control.injectText(text);
@@ -689,6 +708,25 @@ void ConnectionManager::handleScroll(double x, double y, double h, double v, int
 void ConnectionManager::handleBack(bool down)
 {
     m_control.backOrScreenOn(down);
+}
+
+void ConnectionManager::setAudioMode(const QString &mode)
+{
+    if (mode != QLatin1String("laptop") && mode != QLatin1String("phone"))
+        return;
+    if (m_audioMode == mode)
+        return;
+
+    m_audioMode = mode;
+    emit audioModeChanged();
+
+    // Restart session with new audio settings
+    if (m_state == QLatin1String("streaming")) {
+        const QString serial = m_serial;
+        const bool isUsb = (m_transport == QLatin1String("usb"));
+        m_userDisconnected = false;
+        startSession(serial, isUsb);
+    }
 }
 
 void ConnectionManager::setScreenOn(bool on)

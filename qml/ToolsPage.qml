@@ -425,6 +425,62 @@ Flickable {
         }
     }
 
+        // ---- Audio -------------------------------------------------
+        Text {
+            Layout.topMargin: 6
+            text: "AUDIO OUTPUT"
+            color: Theme.faint
+            font.pixelSize: 10
+            font.bold: true
+            font.letterSpacing: 1.2
+            font.family: Theme.fontFamily
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Repeater {
+                model: [
+                    { id: "phone", label: "Phone" },
+                    { id: "laptop", label: "Laptop" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 34
+                    radius: 9
+                    color: backend.audioMode === modelData.id ? Theme.accentSoft : Theme.surfaceAlt
+                    border.color: backend.audioMode === modelData.id ? Theme.accent : Theme.border
+                    border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: backend.audioMode === modelData.id ? Theme.accent : Theme.muted
+                        font.pixelSize: 12
+                        font.bold: backend.audioMode === modelData.id
+                        font.family: Theme.fontFamily
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backend.audioMode = modelData.id
+                    }
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: backend.audioMode === "laptop"
+                  ? "Phone audio is forwarded to your laptop speakers."
+                  : "Audio plays through the phone's speaker."
+            color: Theme.muted
+            font.pixelSize: 11
+            wrapMode: Text.WordWrap
+            font.family: Theme.fontFamily
+        }
+
         // ---- Status ------------------------------------------------
         Text {
             Layout.topMargin: 6

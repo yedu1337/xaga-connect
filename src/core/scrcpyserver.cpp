@@ -156,6 +156,7 @@ bool ScrcpyServer::start(const QString &serial, const Params &params, QString *e
     }
     m_forwardActive = true;
     m_running = true;
+    m_audioEnabled = params.audio;
     m_ready = false;
 
     QStringList args;
@@ -172,6 +173,8 @@ bool ScrcpyServer::start(const QString &serial, const Params &params, QString *e
          << QStringLiteral("send_dummy_byte=false")
          << QStringLiteral("video=true")
          << QStringLiteral("audio=%1").arg(params.audio ? "true" : "false")
+         << QStringLiteral("audio_codec=%1").arg(params.audio ? "raw" : "opus")
+         << QStringLiteral("audio_source=%1").arg(params.audioSource)
          << QStringLiteral("control=true")
          << QStringLiteral("clipboard_autosync=false")
          << QStringLiteral("power_on=true")
@@ -204,6 +207,13 @@ int ScrcpyServer::takeVideoFd()
     return fd;
 }
 
+int ScrcpyServer::takeAudioFd()
+{
+    const int fd = m_audioFd;
+    m_audioFd = -1;
+    return fd;
+}
+
 int ScrcpyServer::takeControlFd()
 {
     const int fd = m_controlFd;
@@ -218,6 +228,10 @@ void ScrcpyServer::stop()
     if (m_videoFd >= 0) {
         ::close(m_videoFd);
         m_videoFd = -1;
+    }
+    if (m_audioFd >= 0) {
+        ::close(m_audioFd);
+        m_audioFd = -1;
     }
     if (m_controlFd >= 0) {
         ::close(m_controlFd);
@@ -267,15 +281,27 @@ void ScrcpyServer::tryReadHandshake()
         return;
     }
 
+    // If audio is enabled, the server accepts an audio socket next
+    int a = -1;
+    if (m_audioEnabled) {
+        a = connectLocalhost(m_localPort, 300);
+        if (a < 0) {
+            ::close(v);
+            return;
+        }
+    }
+
     const int c = connectLocalhost(m_localPort, 300);
     if (c < 0) {
         ::close(v);
+        if (a >= 0) ::close(a);
         return;
     }
 
     char name[64] = {0};
     if (!readExactly(v, name, sizeof(name), 3000)) {
         ::close(v);
+        if (a >= 0) ::close(a);
         ::close(c);
         return;
     }
@@ -285,13 +311,28 @@ void ScrcpyServer::tryReadHandshake()
     unsigned char codecBytes[4];
     if (!readExactly(v, codecBytes, 4, 3000)) {
         ::close(v);
+        if (a >= 0) ::close(a);
         ::close(c);
         return;
     }
     m_codecId = (quint32(codecBytes[0]) << 24) | (quint32(codecBytes[1]) << 16)
               | (quint32(codecBytes[2]) << 8) | quint32(codecBytes[3]);
 
+    // Read audio codec ID if audio is enabled
+    if (m_audioEnabled && a >= 0) {
+        unsigned char audioCodecBytes[4];
+        if (!readExactly(a, audioCodecBytes, 4, 3000)) {
+            ::close(v);
+            ::close(a);
+            ::close(c);
+            return;
+        }
+        m_audioCodecId = (quint32(audioCodecBytes[0]) << 24) | (quint32(audioCodecBytes[1]) << 16)
+                       | (quint32(audioCodecBytes[2]) << 8) | quint32(audioCodecBytes[3]);
+    }
+
     m_videoFd = v;
+    m_audioFd = a;
     m_controlFd = c;
     m_ready = true;
     m_connectTimer.stop();

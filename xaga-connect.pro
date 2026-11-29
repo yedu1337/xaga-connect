@@ -1,4 +1,4 @@
-QT += quick quickcontrols2 network
+QT += quick quickcontrols2 network multimedia
 CONFIG += c++17 link_pkgconfig
 CONFIG -= app_bundle
 
@@ -14,6 +14,7 @@ SOURCES += \
     src/core/adb.cpp \
     src/core/scrcpyserver.cpp \
     src/core/videostream.cpp \
+    src/core/audiostream.cpp \
     src/core/controlchannel.cpp \
     src/core/connectionmanager.cpp \
     src/ui/videoitem.cpp
@@ -22,6 +23,7 @@ HEADERS += \
     src/core/adb.h \
     src/core/scrcpyserver.h \
     src/core/videostream.h \
+    src/core/audiostream.h \
     src/core/controlchannel.h \
     src/core/connectionmanager.h \
     src/core/profiles.h \

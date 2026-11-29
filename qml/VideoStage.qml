@@ -158,8 +158,8 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            backend.handleKey(modelData.code, true, 0);
-                            backend.handleKey(modelData.code, false, 0);
+                            backend.handleAndroidKey(modelData.code, true, 0);
+                            backend.handleAndroidKey(modelData.code, false, 0);
                         }
                     }
                 }
@@ -184,8 +184,8 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            backend.handleKey(modelData.code, true, 0);
-                            backend.handleKey(modelData.code, false, 0);
+                            backend.handleAndroidKey(modelData.code, true, 0);
+                            backend.handleAndroidKey(modelData.code, false, 0);
                         }
                     }
                 }
