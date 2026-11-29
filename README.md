@@ -91,7 +91,8 @@ Dependencies per distribution and udev setup are in
 3. The server accepts a video socket, a control socket and (when enabled) an
    audio socket, then writes a 64-byte device name followed by codec ids.
 4. `VideoStream` demuxes 12-byte packet headers, decodes with libavcodec, and
-   converts to BGRA for the scene graph.
+   converts to BGRA for the scene graph. With casting paused it drains the
+   socket but skips decode and display, flushing the decoder on resume.
 5. `ControlChannel` serializes input messages and reads clipboard messages back.
 6. `AudioStream` strips scrcpy's 12-byte audio headers and feeds raw PCM to
    `QAudioSink`. Phone/Laptop switches only mute/unmute local playback; the
@@ -123,31 +124,46 @@ easily — for features that the ADB channel already exposes. The useful subset
 is implemented natively; see [RESEARCH.md](RESEARCH.md) for the evaluation and
 [ROADMAP.md](ROADMAP.md) for the optional KDE Connect protocol bridge.
 
-## Screen and phone controls
+## Screen, privacy, and phone controls
 
 No floating overlay covers the mirrored phone screen.
 
 - Small buttons sit in the blank gutters beside the mirror: Back, Home,
-  Recents, Power on the left; Volume down, Volume up, phone-screen toggle and
-  both-display toggle on the right. They are only drawn when the gutter is wide
-  enough.
-- **◐** turns the physical phone display off while the laptop mirror keeps
-  running. Press again to wake the phone. **Ctrl+Shift+S** does the same while
+  Recents, Power on the left; Volume down, Volume up, phone-screen toggle,
+  privacy pause, and both-display toggle on the right. They are only drawn when
+  the gutter is wide enough, and their width follows the available gutter.
+- **◐** turns the physical phone panel off while the laptop mirror keeps
+  rendering. Press again to wake the phone. **Ctrl+Shift+S** does the same while
   the video has focus.
-- **◑** blanks both the phone display and the laptop mirror while the USB link
+- **⧉** pauses casting for privacy: decoding and painting stop, the mirror is
+  replaced by a local notice, and the same button or Tools → **DISPLAY &
+  PRIVACY** resumes it. The phone screen, ADB link, control channel, and audio
+  stay active. Stock scrcpy 5.0.1 has no source-level pause message, so video
+  bytes still arrive over USB but are discarded before decoding; nothing from
+  the phone is displayed while paused.
+- **◑** blanks both the phone panel and the laptop mirror while the USB link
   and audio stay active. With the mirror off, only that same **◑** button stays
   in the right gutter; press it again to turn both displays back on. Tools →
-  **SCREEN CONTROL** has the equivalent toggle.
+  **DISPLAY & PRIVACY** has the equivalent toggle.
+- On the tested Android 17 / Infinity-X ROM, scrcpy's `SET_DISPLAY_POWER` is
+  acknowledged but ignored by PowerManager. The app sends it first, then uses
+  `cmd display power-off 0` for panel-off and absolute WAKEUP followed by
+  `cmd display power-reset 0` for restore. This powers the physical panel while
+  leaving scrcpy's virtual display active, so the laptop mirror can continue
+  independently. No root or system partition changes are involved.
+- The side panel is built from shared card/button components and scrolls where
+  needed; it has compact (288 px) and full (360 px) widths. The layout was
+  checked at 1920×1080 and at the 900×560 minimum window size with the phone's
+  portrait video ratio (~0.435); the Tools page scrolls and the gutter buttons
+  remain reachable.
 - The sidebar header has a shrink/expand button (`«` / `»`), a hide-panel
   button, and a phone-controls visibility button. **Ctrl+Shift+D** toggles the
   whole side panel; **Ctrl+Shift+C** toggles the gutter buttons. These choices
   are persisted locally.
-- The mirror is reset to visible and the phone screen to ON when a new session
-  starts or the app exits cleanly; periodic status polls also resync the toggle
-  if the phone sleeps or wakes by itself.
-- Display switching uses scrcpy's `SET_DISPLAY_POWER` plus absolute
-  WAKEUP/SLEEP key injection because the test ROM acknowledges the message
-  without changing PowerManager state.
+- The mirror and casting are reset to ON when a new session starts or the app
+  exits cleanly. Periodic status polls read the **Built-in Screen** state from
+  `dumpsys display`, not the logical `mScreenState`, so a panel-only power-off
+  is not mistaken for a waking phone.
 
 ## Audio routing
 

@@ -42,9 +42,18 @@ VideoStream::~VideoStream()
     stop();
 }
 
+void VideoStream::setPaused(bool paused)
+{
+    const bool was = m_paused.exchange(paused);
+    if (was && !paused)
+        m_flush.store(true);
+}
+
 void VideoStream::start(int fd, quint32 codecId)
 {
     stop();
+    m_paused.store(false);
+    m_flush.store(false);
     m_fd = fd;
     m_codecId = codecId;
     m_running.store(true);
@@ -224,6 +233,9 @@ void VideoStream::run()
     int frames = 0;
 
     while (m_running.load()) {
+        if (m_flush.exchange(false) && m_ctx)
+            avcodec_flush_buffers(m_ctx);
+
         uint8_t header[12];
         if (!readExactly(header, sizeof(header)))
             break;
@@ -251,6 +263,11 @@ void VideoStream::run()
         payload.resize(size);
         if (!readExactly(payload.data(), size))
             break;
+
+        // Privacy mode: keep the socket drained but never decode or paint a
+        // frame. Nothing from the phone reaches the screen while paused.
+        if (m_paused.load())
+            continue;
 
         processPacket(payload.data(), static_cast<int>(size), config);
 

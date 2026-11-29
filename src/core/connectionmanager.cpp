@@ -451,9 +451,12 @@ void ConnectionManager::stopSession(const QString &reason)
     m_volumeLocked = false;
     m_screenOn = true;
     m_mirrorOn = true;
+    m_castingOn = true;
+    m_video.setPaused(false);
     emit deviceStatusChanged();
     emit screenOnChanged();
     emit mirrorOnChanged();
+    emit castingOnChanged();
     emit volumeChanged();
 
     setTransport(QStringLiteral("none"));
@@ -772,29 +775,75 @@ void ConnectionManager::setAudioMode(const QString &mode)
 
 void ConnectionManager::setScreenOn(bool on)
 {
-    if (!m_control.isOpen()) {
+    if (m_serial.isEmpty()) {
         setLastAction(QStringLiteral("Not connected"));
         return;
     }
-    if (m_screenOn == on)
-        return;
 
     qInfo() << "[screen] setScreenOn" << on << "from" << m_screenOn;
     m_screenOn = on;
     emit screenOnChanged();
 
-    // scrcpy's SET_DISPLAY_POWER is the canonical way to switch the panel, but
-    // hardened ROMs (verified on Android 17 / Infinity-X) accept the message
-    // and log success without changing PowerManager wakefulness. Inject the
-    // absolute WAKEUP/SLEEP keycodes as well: they are handled by the system
-    // regardless of the current focus and do not toggle blindly like POWER.
+    // Keep the stock scrcpy message for ROMs that honour it. On the test ROM
+    // it only logs success, so also use the display manager's own power-off:
+    // that switches the physical panel while the scrcpy virtual display keeps
+    // rendering, which is exactly "phone off, laptop stays on".
     m_control.setDisplayPower(on);
-    const int powerKey = on ? 224 : 223;   // KEYCODE_WAKEUP / KEYCODE_SLEEP
-    m_control.injectKey(powerKey, true, 0);
-    m_control.injectKey(powerKey, false, 0);
+
+    if (on) {
+        // A panel power-reset only takes effect once PowerManager is awake.
+        runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
+                QStringLiteral("input"), QStringLiteral("keyevent"), QStringLiteral("224")},
+               [this](bool, const QByteArray &, const QString &) {
+            runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
+                    QStringLiteral("cmd"), QStringLiteral("display"),
+                    QStringLiteral("power-reset"), QStringLiteral("0")},
+                 [](bool, const QByteArray &, const QString &) {});
+        });
+    } else {
+        runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
+                QStringLiteral("cmd"), QStringLiteral("display"),
+                QStringLiteral("power-off"), QStringLiteral("0")},
+               [](bool, const QByteArray &, const QString &) {});
+    }
 
     setLastAction(on ? QStringLiteral("Phone screen turned ON")
                      : QStringLiteral("Phone screen turned OFF"));
+}
+
+void ConnectionManager::setBothDisplaysOn(bool on)
+{
+    if (!m_control.isOpen()) {
+        setLastAction(QStringLiteral("Not connected"));
+        return;
+    }
+
+    if (on) {
+        setScreenOn(true);
+        setCasting(true);
+        setMirrorOn(true);
+        setLastAction(QStringLiteral("Both displays turned ON"));
+    } else {
+        // Power down just the physical panel and hide the laptop mirror.
+        // Android stays awake, so the scrcpy link is never torn down and the
+        // same button can always restore both displays instantly.
+        setScreenOn(false);
+        setMirrorOn(false);
+        setLastAction(QStringLiteral("Both displays turned OFF"));
+    }
+}
+
+void ConnectionManager::setCasting(bool on)
+{
+    if (!isStreaming() || m_castingOn == on)
+        return;
+
+    qInfo() << "[casting] setCasting" << on;
+    m_castingOn = on;
+    m_video.setPaused(!on);
+    emit castingOnChanged();
+    setLastAction(on ? QStringLiteral("Casting resumed")
+                     : QStringLiteral("Casting paused — nothing shown on laptop"));
 }
 
 void ConnectionManager::setDisplayPower(bool on)
@@ -907,16 +956,17 @@ void ConnectionManager::refreshDeviceStatus()
         emit deviceStatusChanged();
     });
 
-    // The panel can sleep by itself (screen timeout) or be woken physically.
-    // Keep the in-app toggle aligned with the real display state so the next
-    // tap always does the obvious thing. mScreenState is reported by dumpsys
-    // display on this ROM (dumpsys power only exposes mWakefulness).
+    // The panel can sleep by itself, be woken physically, or be powered down
+    // with `cmd display power-off` while Android stays awake. The Built-in
+    // Screen device state reflects the physical panel in all three cases;
+    // mScreenState only reflects PowerManager and misses the panel-only path.
     runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
             QStringLiteral("dumpsys"), QStringLiteral("display")},
            [this](bool ok, const QByteArray &out, const QString &) {
         if (!ok)
             return;
-        static const QRegularExpression re(QStringLiteral("mScreenState=(\\w+)"));
+        static const QRegularExpression re(
+            QStringLiteral("DisplayDeviceInfo\\{\"Built-in Screen\".*state (ON|OFF)"));
         const auto m = re.match(QString::fromUtf8(out));
         if (!m.hasMatch())
             return;

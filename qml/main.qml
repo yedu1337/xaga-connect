@@ -6,8 +6,8 @@ import "."
 ApplicationWindow {
     id: root
 
-    width: 1200
-    height: 780
+    width: 1280
+    height: 800
     minimumWidth: 900
     minimumHeight: 560
     visible: true
@@ -31,7 +31,7 @@ ApplicationWindow {
         spacing: 0
 
         Sidebar {
-            Layout.preferredWidth: root.videoOnly ? 0 : (backend.sidebarCompact ? 248 : 330)
+            Layout.preferredWidth: root.videoOnly ? 0 : (backend.sidebarCompact ? 288 : 360)
             Layout.fillHeight: true
             visible: !root.videoOnly
             compact: backend.sidebarCompact

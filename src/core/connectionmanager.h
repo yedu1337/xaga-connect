@@ -60,6 +60,7 @@ class ConnectionManager : public QObject
     Q_PROPERTY(bool volumeLocked READ volumeLocked NOTIFY volumeChanged)
     Q_PROPERTY(bool screenOn READ screenOn WRITE setScreenOn NOTIFY screenOnChanged)
     Q_PROPERTY(bool mirrorOn READ mirrorOn WRITE setMirrorOn NOTIFY mirrorOnChanged)
+    Q_PROPERTY(bool castingOn READ castingOn WRITE setCasting NOTIFY castingOnChanged)
     Q_PROPERTY(QString audioMode READ audioMode WRITE setAudioMode NOTIFY audioModeChanged)
     Q_PROPERTY(bool clipboardSyncEnabled READ clipboardSyncEnabled WRITE setClipboardSyncEnabled NOTIFY clipboardSyncEnabledChanged)
     Q_PROPERTY(QString lastAction READ lastAction NOTIFY lastActionChanged)
@@ -108,6 +109,9 @@ public:
     Q_INVOKABLE void setScreenOn(bool on);
     bool mirrorOn() const { return m_mirrorOn; }
     Q_INVOKABLE void setMirrorOn(bool on);
+    bool castingOn() const { return m_castingOn; }
+    Q_INVOKABLE void setCasting(bool on);
+    Q_INVOKABLE void setBothDisplaysOn(bool on);
     QString audioMode() const { return m_audioMode; }
     void setAudioMode(const QString &mode);
     QString lastAction() const { return m_lastAction; }
@@ -176,6 +180,7 @@ signals:
     void volumeChanged();
     void screenOnChanged();
     void mirrorOnChanged();
+    void castingOnChanged();
     void audioModeChanged();
     void clipboardSyncEnabledChanged();
     void lastActionChanged();
@@ -235,6 +240,7 @@ private:
     bool m_volumeStepUp = true;
     bool m_screenOn = true;
     bool m_mirrorOn = true;
+    bool m_castingOn = true;
     QString m_audioMode = QStringLiteral("phone");
     QString m_lastAction;
     QString m_lastScreenshot;

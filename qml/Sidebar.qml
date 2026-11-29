@@ -19,152 +19,123 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: sidebar.compact ? 10 : 18
-            spacing: sidebar.compact ? 8 : 14
+            anchors.margins: sidebar.compact ? 12 : 18
+            spacing: sidebar.compact ? 10 : 16
 
-            // ---- Brand -------------------------------------------------
+            // ---- Brand and window actions ----------------------------
             RowLayout {
-                spacing: sidebar.compact ? 6 : 12
                 Layout.fillWidth: true
+                spacing: sidebar.compact ? 8 : 12
 
                 Rectangle {
-                    width: sidebar.compact ? 28 : 40
-                    height: sidebar.compact ? 28 : 40
-                    radius: sidebar.compact ? 9 : 12
+                    Layout.preferredWidth: sidebar.compact ? 30 : 38
+                    Layout.preferredHeight: sidebar.compact ? 30 : 38
+                    radius: 11
                     color: Theme.accentSoft
                     border.color: Theme.accent
                     border.width: 1
+
                     Text {
                         anchors.centerIn: parent
                         text: "X"
                         color: Theme.accent
-                        font.pixelSize: sidebar.compact ? 16 : 22
+                        font.pixelSize: sidebar.compact ? 15 : 20
                         font.bold: true
                         font.family: Theme.fontFamily
                     }
                 }
+
                 ColumnLayout {
-                    spacing: 0
+                    Layout.fillWidth: true
+                    spacing: 1
+
                     Text {
                         text: "Xaga Connect"
                         color: Theme.text
                         font.pixelSize: sidebar.compact ? 13 : 17
                         font.bold: true
                         font.family: Theme.fontFamily
+                        elide: Text.ElideRight
                     }
                     Text {
                         visible: !sidebar.compact
-                        text: "Linux ↔ Android"
+                        text: "Local Linux ↔ Android link"
                         color: Theme.muted
                         font.pixelSize: 11
                         font.family: Theme.fontFamily
                     }
                 }
-                Item { Layout.fillWidth: true }
-                Rectangle {
-                    implicitWidth: 26
-                    implicitHeight: 26
-                    radius: 8
-                    color: sideControlsMa.containsMouse ? Theme.surfaceHover : "transparent"
-                    border.color: Theme.border
-                    border.width: 1
-                    ToolTip.visible: sideControlsMa.containsMouse
-                    ToolTip.text: backend.sideControlsVisible
-                                  ? "Hide phone controls (Ctrl+Shift+C)"
-                                  : "Show phone controls (Ctrl+Shift+C)"
-                    Text {
-                        anchors.centerIn: parent
-                        text: backend.sideControlsVisible ? "◉" : "○"
-                        color: backend.sideControlsVisible ? Theme.accent : Theme.muted
-                        font.pixelSize: 13
-                        font.family: Theme.fontFamily
-                    }
-                    MouseArea {
-                        id: sideControlsMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: backend.setSideControlsVisible(!backend.sideControlsVisible)
-                    }
+
+                IconButton {
+                    glyph: backend.sideControlsVisible ? "◉" : "○"
+                    tip: backend.sideControlsVisible
+                         ? "Hide phone controls (Ctrl+Shift+C)"
+                         : "Show phone controls (Ctrl+Shift+C)"
+                    active: backend.sideControlsVisible
+                    onClicked: backend.setSideControlsVisible(!backend.sideControlsVisible)
                 }
-                Rectangle {
-                    implicitWidth: 26
-                    implicitHeight: 26
-                    radius: 8
-                    color: hidePanelMa.containsMouse ? Theme.surfaceHover : "transparent"
-                    border.color: Theme.border
-                    border.width: 1
-                    ToolTip.visible: hidePanelMa.containsMouse
-                    ToolTip.text: "Hide side panel (Ctrl+Shift+D)"
-                    Text {
-                        anchors.centerIn: parent
-                        text: "⤡"
-                        color: Theme.muted
-                        font.pixelSize: 14
-                        font.family: Theme.fontFamily
-                    }
-                    MouseArea {
-                        id: hidePanelMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: sidebar.toggleVideoOnly()
-                    }
+                IconButton {
+                    glyph: "⤡"
+                    tip: "Hide side panel (Ctrl+Shift+D)"
+                    onClicked: sidebar.toggleVideoOnly()
                 }
-                Rectangle {
-                    implicitWidth: 26
-                    implicitHeight: 26
-                    radius: 8
-                    color: compactMa.containsMouse ? Theme.surfaceHover : "transparent"
-                    border.color: Theme.border
-                    border.width: 1
-                    ToolTip.visible: compactMa.containsMouse
-                    ToolTip.text: sidebar.compact ? "Expand side panel" : "Shrink side panel"
-                    Text {
-                        anchors.centerIn: parent
-                        text: sidebar.compact ? "»" : "«"
-                        color: Theme.muted
-                        font.pixelSize: 14
-                        font.family: Theme.fontFamily
-                    }
-                    MouseArea {
-                        id: compactMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: sidebar.toggleCompact()
-                    }
+                IconButton {
+                    glyph: sidebar.compact ? "»" : "«"
+                    tip: sidebar.compact ? "Expand side panel" : "Shrink side panel"
+                    onClicked: sidebar.toggleCompact()
                 }
             }
 
-            // ---- Tabs --------------------------------------------------
-            RowLayout {
+            // ---- Tabs -------------------------------------------------
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 6
+                implicitHeight: 36
+                radius: 10
+                color: Theme.surfaceAlt
+                border.color: Theme.border
+                border.width: 1
 
-                Repeater {
-                    model: ["Device", "Tools"]
-                    delegate: Rectangle {
-                        required property int index
-                        required property string modelData
-                        Layout.fillWidth: true
-                        implicitHeight: sidebar.compact ? 26 : 30
-                        radius: 8
-                        color: sidebar.page === index ? Theme.accentSoft : "transparent"
-                        border.color: sidebar.page === index ? Theme.accent : Theme.border
-                        border.width: 1
-                        Text {
-                            anchors.centerIn: parent
-                            text: modelData
-                            color: sidebar.page === index ? Theme.accent : Theme.muted
-                            font.pixelSize: 12
-                            font.bold: sidebar.page === index
-                            font.family: Theme.fontFamily
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: sidebar.page = index
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 3
+                    spacing: 3
+
+                    Repeater {
+                        model: [
+                            { label: "Device", glyph: "▤" },
+                            { label: "Tools", glyph: "◇" }
+                        ]
+                        delegate: Rectangle {
+                            required property int index
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 8
+                            color: sidebar.page === index ? Theme.accentSoft : "transparent"
+
+                            RowLayout {
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Text {
+                                    text: modelData.glyph
+                                    color: sidebar.page === index ? Theme.accent : Theme.faint
+                                    font.pixelSize: 12
+                                    font.family: Theme.fontFamily
+                                }
+                                Text {
+                                    text: modelData.label
+                                    color: sidebar.page === index ? Theme.accent : Theme.muted
+                                    font.pixelSize: 12
+                                    font.bold: sidebar.page === index
+                                    font.family: Theme.fontFamily
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: sidebar.page = index
+                            }
                         }
                     }
                 }
@@ -188,6 +159,8 @@ Item {
                 radius: 9
                 color: "#2A1416"
                 border.color: "#5C2226"
+                border.width: 1
+
                 Text {
                     id: errText
                     anchors.fill: parent
@@ -202,6 +175,7 @@ Item {
 
             Text {
                 visible: !sidebar.compact
+                Layout.alignment: Qt.AlignHCenter
                 text: "v0.1.0 · local-only · no cloud"
                 color: Theme.faint
                 font.pixelSize: 10

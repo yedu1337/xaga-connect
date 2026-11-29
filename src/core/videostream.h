@@ -26,6 +26,10 @@ public:
     void start(int fd, quint32 codecId);
     void stop();
 
+    // Drain the socket without decoding or painting frames. Used by the
+    // privacy switch; the decoder is flushed when playback resumes.
+    void setPaused(bool paused);
+
     bool isRunning() const { return m_running.load(); }
 
 signals:
@@ -44,6 +48,8 @@ private:
     int m_fd = -1;
     quint32 m_codecId = 0;
     std::atomic<bool> m_running { false };
+    std::atomic<bool> m_paused { false };
+    std::atomic<bool> m_flush { false };
     std::thread m_thread;
 
     AVCodecContext *m_ctx = nullptr;

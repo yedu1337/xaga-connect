@@ -23,8 +23,8 @@ Item {
         id: video
         objectName: "videoItem"
         anchors.fill: parent
-        visible: backend.streaming && backend.mirrorOn
-        focus: backend.streaming && backend.mirrorOn
+        visible: backend.streaming && backend.mirrorOn && backend.castingOn
+        focus: visible
 
         onKeyPressed: (key, modifiers) => backend.handleKey(key, true, modifiers)
         onKeyReleased: (key, modifiers) => backend.handleKey(key, false, modifiers)
@@ -44,14 +44,14 @@ Item {
         }
     }
 
-    // ---- Side controls (only in the blank space beside the mirror) ----
+    // ---- Left gutter: navigation -----------------------------------
     Item {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: stage.sideGap
-        visible: backend.streaming && backend.mirrorOn && backend.sideControlsVisible
-                 && stage.sideGap >= 48
+        visible: backend.streaming && backend.mirrorOn && backend.castingOn
+                 && backend.sideControlsVisible && stage.sideGap >= 48
 
         ColumnLayout {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -61,48 +61,32 @@ Item {
 
             Repeater {
                 model: [
-                    { icon: "◁", code: 4, tip: "Back" },
-                    { icon: "◉", code: 3, tip: "Home" },
-                    { icon: "▣", code: 187, tip: "Recents" },
-                    { icon: "⏻", code: 26, tip: "Power" }
+                    { glyph: "◁", code: 4, tip: "Back" },
+                    { glyph: "◉", code: 3, tip: "Home" },
+                    { glyph: "▣", code: 187, tip: "Recents" },
+                    { glyph: "⏻", code: 26, tip: "Power" }
                 ]
-                delegate: Rectangle {
+                delegate: SideButton {
                     Layout.preferredWidth: stage.sideButtonWidth
-                    Layout.preferredHeight: 28
-                    radius: 8
-                    color: keyHover.containsMouse ? Theme.surfaceHover : "#99101820"
-                    border.color: Theme.border
-                    ToolTip.visible: keyHover.containsMouse
-                    ToolTip.text: modelData.tip
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData.icon
-                        color: Theme.text
-                        font.pixelSize: 13
-                        font.family: Theme.fontFamily
-                    }
-                    MouseArea {
-                        id: keyHover
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            backend.handleAndroidKey(modelData.code, true, 0);
-                            backend.handleAndroidKey(modelData.code, false, 0);
-                        }
+                    Layout.preferredHeight: 30
+                    glyph: modelData.glyph
+                    tip: modelData.tip
+                    onClicked: {
+                        backend.handleAndroidKey(modelData.code, true, 0);
+                        backend.handleAndroidKey(modelData.code, false, 0);
                     }
                 }
             }
         }
     }
 
+    // ---- Right gutter: device and display controls ------------------
     Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: stage.sideGap
-        visible: backend.streaming && backend.sideControlsVisible
-                 && stage.sideGap >= 48
+        visible: backend.streaming && backend.sideControlsVisible && stage.sideGap >= 48
 
         ColumnLayout {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -110,129 +94,79 @@ Item {
             anchors.bottomMargin: 28
             spacing: 6
 
-            Rectangle {
-                visible: backend.mirrorOn
+            SideButton {
+                visible: backend.mirrorOn && backend.castingOn
                 Layout.preferredWidth: stage.sideButtonWidth
-                Layout.preferredHeight: 28
-                radius: 8
-                color: volDownHover.containsMouse ? Theme.surfaceHover : "#99101820"
-                border.color: Theme.border
-                ToolTip.visible: volDownHover.containsMouse
-                ToolTip.text: "Volume down"
-                Text {
-                    anchors.centerIn: parent
-                    text: "−"
-                    color: Theme.text
-                    font.pixelSize: 14
-                    font.family: Theme.fontFamily
-                }
-                MouseArea {
-                    id: volDownHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        backend.handleAndroidKey(25, true, 0);
-                        backend.handleAndroidKey(25, false, 0);
-                    }
+                Layout.preferredHeight: 30
+                glyph: "−"
+                tip: "Volume down"
+                onClicked: {
+                    backend.handleAndroidKey(25, true, 0);
+                    backend.handleAndroidKey(25, false, 0);
                 }
             }
-
-            Rectangle {
-                visible: backend.mirrorOn
+            SideButton {
+                visible: backend.mirrorOn && backend.castingOn
                 Layout.preferredWidth: stage.sideButtonWidth
-                Layout.preferredHeight: 28
-                radius: 8
-                color: volUpHover.containsMouse ? Theme.surfaceHover : "#99101820"
-                border.color: Theme.border
-                ToolTip.visible: volUpHover.containsMouse
-                ToolTip.text: "Volume up"
-                Text {
-                    anchors.centerIn: parent
-                    text: "+"
-                    color: Theme.text
-                    font.pixelSize: 14
-                    font.family: Theme.fontFamily
-                }
-                MouseArea {
-                    id: volUpHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        backend.handleAndroidKey(24, true, 0);
-                        backend.handleAndroidKey(24, false, 0);
-                    }
+                Layout.preferredHeight: 30
+                glyph: "+"
+                tip: "Volume up"
+                onClicked: {
+                    backend.handleAndroidKey(24, true, 0);
+                    backend.handleAndroidKey(24, false, 0);
                 }
             }
-
-            Rectangle {
+            SideButton {
+                visible: backend.mirrorOn && backend.castingOn
+                Layout.preferredWidth: stage.sideButtonWidth
+                Layout.preferredHeight: 30
+                glyph: "◐"
+                tip: backend.screenOn
+                     ? "Turn phone panel off (laptop stays on)"
+                     : "Turn phone panel on"
+                active: !backend.screenOn
+                onClicked: backend.setScreenOn(!backend.screenOn)
+            }
+            SideButton {
                 visible: backend.mirrorOn
                 Layout.preferredWidth: stage.sideButtonWidth
-                Layout.preferredHeight: 28
-                radius: 8
-                color: !backend.screenOn ? Theme.accentSoft
-                       : (screenHover.containsMouse ? Theme.surfaceHover : "#99101820")
-                border.color: Theme.border
-                ToolTip.visible: screenHover.containsMouse
-                ToolTip.text: backend.screenOn
-                              ? "Turn phone screen off (laptop stays on)"
-                              : "Turn phone screen on"
-                Text {
-                    anchors.centerIn: parent
-                    text: "◐"
-                    color: backend.screenOn ? Theme.text : Theme.accent
-                    font.pixelSize: 13
-                    font.family: Theme.fontFamily
-                }
-                MouseArea {
-                    id: screenHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: backend.setScreenOn(!backend.screenOn)
-                }
+                Layout.preferredHeight: 30
+                glyph: "⧉"
+                tip: backend.castingOn
+                     ? "Pause casting to laptop (privacy)"
+                     : "Resume casting to laptop"
+                active: !backend.castingOn
+                onClicked: backend.setCasting(!backend.castingOn)
             }
-
-            Rectangle {
+            SideButton {
                 Layout.preferredWidth: stage.sideButtonWidth
-                Layout.preferredHeight: 28
-                radius: 8
-                color: !backend.mirrorOn ? Theme.accentSoft
-                       : (bothHover.containsMouse ? Theme.surfaceHover : "#99101820")
-                border.color: Theme.border
-                ToolTip.visible: bothHover.containsMouse
-                ToolTip.text: !backend.mirrorOn
-                              ? "Turn phone + laptop display on"
-                              : "Turn phone + laptop display off"
-                Text {
-                    anchors.centerIn: parent
-                    text: "◑"
-                    color: !backend.mirrorOn ? Theme.accent : Theme.text
-                    font.pixelSize: 13
-                    font.family: Theme.fontFamily
-                }
-                MouseArea {
-                    id: bothHover
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        const restore = !backend.mirrorOn;
-                        backend.setScreenOn(restore);
-                        backend.setMirrorOn(restore);
-                    }
-                }
+                Layout.preferredHeight: 30
+                glyph: "◑"
+                tip: backend.mirrorOn
+                     ? "Blank phone + laptop"
+                     : "Turn phone + laptop displays on"
+                active: !backend.mirrorOn
+                onClicked: backend.setBothDisplaysOn(!backend.mirrorOn)
             }
         }
     }
 
+    // ---- Off-state messages -----------------------------------------
     Text {
         anchors.centerIn: parent
         visible: backend.streaming && !backend.mirrorOn
         text: "Laptop display off\nPress ◑ on the right to turn both displays on"
         horizontalAlignment: Text.AlignHCenter
         color: Theme.faint
+        font.pixelSize: 12
+        font.family: Theme.fontFamily
+    }
+    Text {
+        anchors.centerIn: parent
+        visible: backend.streaming && backend.mirrorOn && !backend.castingOn
+        text: "Casting paused\nNothing from the phone is shown here\nPress ⧉ on the right to resume"
+        horizontalAlignment: Text.AlignHCenter
+        color: Theme.muted
         font.pixelSize: 12
         font.family: Theme.fontFamily
     }

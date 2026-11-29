@@ -71,13 +71,15 @@ buffer fix. Before the fix, the process aborted with
 | Mouse | click, drag, scroll | taps, swipes, scroll work |
 | Nav keys | gutter buttons Back/Home/Recents | work on the unlocked phone |
 | Power / volume keys | gutter ⏻ / − / + | `mWakefulness=Asleep ↔ Awake`; media stream level changes while audio is active |
-| Phone screen only (◐) | right gutter button | `[screen] setScreenOn false from true`, `Device display turned off`, phone `Asleep/OFF`; blank-screen text absent, so the laptop mirror stays visible; second tap → `Awake/ON` |
-| Blank both displays (◑) | right gutter button | phone `Asleep/OFF`, laptop shows `Laptop display off / Press ◑ on the right to turn both displays on`; only the ◑ button remains in the right gutter; pressing that same button restores phone `Awake/ON` and the mirror |
+| Phone screen only (◐) | right gutter button | built-in `state OFF`, scrcpy `state ON`, `mWakefulness=Awake`; laptop mirror pixels stayed live; second tap → built-in `state ON` and mirror pixels live. Log: `[screen] setScreenOn false from true` then `... true from false` |
+| Blank both displays (◑) | right gutter button | built-in `state OFF`, scrcpy `state ON`, `mWakefulness=Awake`; laptop shows `Laptop display off / Press » on the right to turn both displays on`; only ◑ remains in the right gutter; same button → built-in/scrcpy `state ON`, `Awake`, mirror pixels live |
+| Privacy pause (⧉) | right gutter button and Tools card | center OCR: `Casting paused / Nothing from the phone is shown here / Press ⧉ on the right to resume`; phone stayed `mScreenState=ON`, `mWakefulness=Awake`; log `[casting] setCasting false`, then `true` with mirror pixels restored. Stock scrcpy cannot pause at source; frames are discarded locally |
+| Side panel remodel | live 1920×1080 host and 900×560 logical minimum window | Device/Tools tabs and shared cards render at both sizes; Tools page scrolls instead of clipping; five gutter buttons remain visible at minimum size; no `TypeError` / `ReferenceError` in the app log |
 | Phone controls layout | live window | compact buttons in the side gutters, biased toward the lower half; no overlay on the mirror |
 | Hide phone controls | sidebar visibility button | config `ui/sideControlsVisible` changed `true ↔ false`; gutter button pixels became plain background and returned; no QML errors |
-| Compact / hide side panel | sidebar header buttons | config `ui/sidebarCompact=true`; panel shrinks and can be hidden; keyboard shortcuts implemented but not separately driven |
+| Compact / hide side panel | sidebar header buttons | config `ui/sidebarCompact=true`; compact width 288 px, full 360 px; panel shrinks and can be hidden; keyboard shortcuts implemented but not separately driven |
 | Ctrl+Shift+S | focused video | toggles phone screen like ◐ |
-| Physical screen-state sync | sleep the phone externally, wait for status poll | `[screen] synced from device to false`; next ◐ tap logs `setScreenOn true from false` and wakes the phone instead of toggling off again |
+| Physical screen-state sync | sleep the phone externally, wait for status poll | `[screen] synced from device to false` / `true`; parser now reads `DisplayDeviceInfo{"Built-in Screen" ... state`, so a panel-only power-off is tracked correctly |
 | Auto-connect | replug USB | reconnects without pressing Connect |
 | Battery | Tools → Status | matches `dumpsys battery` |
 | Screenshot | Tools → Save screenshot | PNG written to the chosen host path |
@@ -93,6 +95,7 @@ buffer fix. Before the fix, the process aborted with
 | Audio subjective latency | human listening | **NOT TESTED** — only objective capture evidence is available |
 | Live profile switch while streaming | change selector mid-session | **PARTIAL** — one attempt logged `Control channel closed by device`; manual restart recovered; clean live switch not re-verified |
 | Wireless | — | **NOT TESTED — REQUIRES PHYSICAL DEVICE / NETWORK CHANGE** |
+| Other host resolutions / aspect ratios | — | **NOT TESTED** — layout is proportional and scrollable; verified only at 1920×1080 and the 900×560 logical minimum |
 | Fedora build | — | **NOT TESTED** |
 | Flatpak / packaging | — | **NOT TESTED** |
 
@@ -140,6 +143,9 @@ speakers, so any final judgement about perceived delay is explicitly
 5. Screenshot, multi-file push, and cancel a large push to a clean phone.
 6. Host clipboard send with a synthetic token; note phone clipboard restriction.
 7. Verify ◐ keeps the laptop mirror on and ◑ restores both displays.
-8. Verify compact panel, hidden panel, and hidden gutter controls persist.
-9. Quit the app: no `adb server` process, no stale `adb forward` entries
-   (`adb forward --list`), phone screen still on.
+8. Verify ⧉ hides all phone content locally and restores it from the same
+   button.
+9. Verify compact panel, hidden panel, and hidden gutter controls persist, at
+   both full size and the 900×560 minimum window.
+10. Quit the app: no `adb server` process, no stale `adb forward` entries
+    (`adb forward --list`), phone screen still on.

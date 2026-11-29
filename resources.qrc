@@ -5,6 +5,11 @@
         <file>qml/DevicePage.qml</file>
         <file>qml/ToolsPage.qml</file>
         <file>qml/VideoStage.qml</file>
+        <file>qml/AppCard.qml</file>
+        <file>qml/AppButton.qml</file>
+        <file>qml/IconButton.qml</file>
+        <file>qml/SectionLabel.qml</file>
+        <file>qml/SideButton.qml</file>
         <file>qml/Theme.qml</file>
         <file>qml/qmldir</file>
     </qresource>

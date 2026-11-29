@@ -98,14 +98,19 @@ A crash in `QSGSoftwareRenderableNode` means the software renderer was forced
 
 ## Phone screen toggle does not work
 
-The screen toggle uses scrcpy's `SET_DISPLAY_POWER` message, which calls
-`SurfaceControl.setDisplayPowerMode()` on Android. Some ROMs restrict this.
+The toggle sends scrcpy's `SET_DISPLAY_POWER` first, then uses ADB's
+`cmd display power-off 0` / `input keyevent 224` + `cmd display power-reset 0`
+on ROMs that acknowledge the scrcpy message without changing the physical
+panel. This was verified on the Android 17 / Infinity-X test device; it needs no
+root access or system changes.
 
-- If the command fails, the UI reverts to the previous state and shows an
-  error in the sidebar.
-- Try turning the screen on/off manually on the phone first, then retry.
-- This feature requires no root access and works within the existing ADB
-  permissions.
+- Check the physical panel, not just PowerManager:
+  `adb shell dumpsys display | grep -A1 'Built-in Screen'`.
+- If your ROM has no `cmd display` subcommand, only scrcpy's own message runs;
+  that path is ROM-dependent.
+- **⧉ (pause casting)** is a local privacy switch, not a source-level stream
+  stop. Stock scrcpy has no pause message, so incoming frames are discarded
+  before decode. The phone itself stays awake and the ADB link stays open.
 
 ```sh
 adb forward --list
