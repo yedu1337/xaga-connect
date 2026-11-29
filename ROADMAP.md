@@ -7,6 +7,11 @@ what actually works today.
 
 - [x] USB mirroring with in-process H.264 decode
 - [x] Async connection startup (non-blocking)
+- [x] File transfer progress, cancellation, and multi-file queue
+- [x] Inline screenshot preview
+- [x] Expanded keyboard mapping (40+ keys)
+- [x] Opt-in clipboard auto-sync toggle
+- [x] Omarchy application launcher integration
 - [x] Persistent settings (mode, profile, window geometry)
 - [x] Drag-and-drop file transfer
 - [x] Inline screenshot preview
