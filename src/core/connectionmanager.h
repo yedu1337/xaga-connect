@@ -8,9 +8,7 @@
 #include <QProcess>
 #include <QTimer>
 #include <QElapsedTimer>
-#include <QUrl>
-
-#include <functional>
+#include <QSettings>
 
 #include "adb.h"
 #include "scrcpyserver.h"
@@ -55,7 +53,9 @@ class ConnectionManager : public QObject
     Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(int volumeMax READ volumeMax NOTIFY volumeChanged)
     Q_PROPERTY(bool volumeLocked READ volumeLocked NOTIFY volumeChanged)
+    Q_PROPERTY(bool clipboardSyncEnabled READ clipboardSyncEnabled WRITE setClipboardSyncEnabled NOTIFY clipboardSyncEnabledChanged)
     Q_PROPERTY(QString lastAction READ lastAction NOTIFY lastActionChanged)
+    Q_PROPERTY(QString lastScreenshot READ lastScreenshot NOTIFY lastActionChanged)
 
 public:
     explicit ConnectionManager(QObject *parent = nullptr);
@@ -88,6 +88,9 @@ public:
     int volumeMax() const { return m_volumeMax; }
     bool volumeLocked() const { return m_volumeLocked; }
     QString lastAction() const { return m_lastAction; }
+    QString lastScreenshot() const { return m_lastScreenshot; }
+    bool clipboardSyncEnabled() const { return m_clipboardSyncEnabled; }
+    void setClipboardSyncEnabled(bool enabled);
 
     void setMode(const QString &mode);
     void setProfile(const QString &profile);
@@ -137,6 +140,7 @@ signals:
     void clipboardReceived(const QString &text);
     void deviceStatusChanged();
     void volumeChanged();
+    void clipboardSyncEnabledChanged();
     void lastActionChanged();
 
 private slots:
@@ -186,6 +190,9 @@ private:
     int m_volumeStepsRemaining = 0;
     bool m_volumeStepUp = true;
     QString m_lastAction;
+    QString m_lastScreenshot;
+    bool m_clipboardSyncEnabled = false;
+    QTimer m_clipboardSyncTimer;
 
     ScrcpyServer m_server;
     VideoStream m_video;

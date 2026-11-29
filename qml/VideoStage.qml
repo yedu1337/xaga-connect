@@ -31,6 +31,19 @@ Item {
         onScrollEvent: (x, y, h, v, buttons) => backend.handleScroll(x, y, h, v, buttons)
     }
 
+    // Drag-and-drop file transfer
+    DropArea {
+        anchors.fill: parent
+        visible: backend.streaming
+        onDropped: (drop) => {
+            if (drop.hasUrls) {
+                for (let i = 0; i < drop.urls.length; ++i) {
+                    backend.sendFile(drop.urls[i]);
+                }
+            }
+        }
+    }
+
     // ---- Placeholder -------------------------------------------------
     ColumnLayout {
         anchors.centerIn: parent

@@ -40,6 +40,11 @@ ScrcpyServer::ScrcpyServer(QObject *parent)
             emit logLine(l);
         }
     });
+
+    // async: set up the connect timer
+    m_connectTimer.setInterval(500);
+    m_connectTimer.setSingleShot(false);
+    connect(&m_connectTimer, &QTimer::timeout, this, &ScrcpyServer::onConnectTimeout);
 }
 
 ScrcpyServer::~ScrcpyServer()
@@ -150,6 +155,8 @@ bool ScrcpyServer::start(const QString &serial, const Params &params, QString *e
         return false;
     }
     m_forwardActive = true;
+    m_running = true;
+    m_ready = false;
 
     QStringList args;
     args << QStringLiteral("-s") << serial
@@ -178,62 +185,15 @@ bool ScrcpyServer::start(const QString &serial, const Params &params, QString *e
     m_process.setProgram(Adb::executable());
     m_process.setArguments(args);
     m_process.start();
-    if (!m_process.waitForStarted(5000)) {
-        if (err)
-            *err = QStringLiteral("Could not start adb shell: %1").arg(m_process.errorString());
-        stop();
-        return false;
-    }
 
-    // The server accepts *both* sockets before it writes the device name, so
-    // we must open video and control together, then read the handshake.
-    int videoFd = -1;
-    int controlFd = -1;
-    char name[64] = {0};
-    QElapsedTimer deadline;
-    deadline.start();
-    while (deadline.elapsed() < 12000) {
-        const int v = connectLocalhost(m_localPort, 300);
-        if (v >= 0) {
-            const int c = connectLocalhost(m_localPort, 300);
-            if (c >= 0 && readExactly(v, name, sizeof(name), 2500)) {
-                videoFd = v;
-                controlFd = c;
-                break;
-            }
-            if (c >= 0)
-                ::close(c);
-            ::close(v);
-        }
-        if (m_process.state() == QProcess::NotRunning)
-            break;
-        QThread::msleep(100);
-    }
+    // ASYNC: Don't block. Start a timer to probe for the handshake.
+    m_handshakeDeadline.start();
+    qInfo() << "[scrcpy] starting connect timer, running=" << m_running;
+    m_connectTimer.start(500);
+    qInfo() << "[scrcpy] connect timer started, interval=" << m_connectTimer.interval();
 
-    if (videoFd < 0 || controlFd < 0) {
-        if (err)
-            *err = QStringLiteral("Could not connect to the scrcpy server socket");
-        stop();
-        return false;
-    }
-    name[63] = '\0';
-    m_deviceName = QString::fromUtf8(name).trimmed();
-
-    unsigned char codecBytes[4];
-    if (!readExactly(videoFd, codecBytes, 4, 5000)) {
-        if (err)
-            *err = QStringLiteral("Could not read codec id from server");
-        ::close(videoFd);
-        ::close(controlFd);
-        stop();
-        return false;
-    }
-    m_codecId = (quint32(codecBytes[0]) << 24) | (quint32(codecBytes[1]) << 16)
-              | (quint32(codecBytes[2]) << 8) | quint32(codecBytes[3]);
-
-    m_videoFd = videoFd;
-    m_controlFd = controlFd;
-    m_running = true;
+    if (err)
+        *err = QString();
     return true;
 }
 
@@ -276,4 +236,72 @@ void ScrcpyServer::stop()
         m_forwardActive = false;
     }
     m_localPort = 0;
+}
+
+void ScrcpyServer::tryReadHandshake()
+{
+    qInfo() << "[scrcpy] tryReadHandshake, running=" << m_running << "ready=" << m_ready << "procState=" << m_process.state() << "port=" << m_localPort;
+    if (!m_running || m_ready)
+        return;
+
+    if (m_process.state() == QProcess::NotRunning) {
+        m_connectTimer.stop();
+        m_running = false;
+        m_forwardActive = false;
+        m_ready = false;
+        emit failed(QStringLiteral("Server process crashed on start"));
+        return;
+    }
+
+    if (m_handshakeDeadline.elapsed() > 15000) {
+        m_connectTimer.stop();
+        m_running = false;
+        m_ready = false;
+        emit failed(QStringLiteral("Could not connect to the scrcpy server socket"));
+        return;
+    }
+
+    const int v = connectLocalhost(m_localPort, 300);
+    if (v < 0) {
+        // Not ready yet – retry later.
+        return;
+    }
+
+    const int c = connectLocalhost(m_localPort, 300);
+    if (c < 0) {
+        ::close(v);
+        return;
+    }
+
+    char name[64] = {0};
+    if (!readExactly(v, name, sizeof(name), 3000)) {
+        ::close(v);
+        ::close(c);
+        return;
+    }
+    name[63] = '\0';
+    m_deviceName = QString::fromUtf8(name).trimmed();
+
+    unsigned char codecBytes[4];
+    if (!readExactly(v, codecBytes, 4, 3000)) {
+        ::close(v);
+        ::close(c);
+        return;
+    }
+    m_codecId = (quint32(codecBytes[0]) << 24) | (quint32(codecBytes[1]) << 16)
+              | (quint32(codecBytes[2]) << 8) | quint32(codecBytes[3]);
+
+    m_videoFd = v;
+    m_controlFd = c;
+    m_ready = true;
+    m_connectTimer.stop();
+    emit ready();
+}
+
+void ScrcpyServer::onConnectTimeout()
+{
+    if (!m_running || m_ready)
+        return;
+
+    tryReadHandshake();
 }

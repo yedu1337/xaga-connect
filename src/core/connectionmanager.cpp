@@ -12,6 +12,7 @@
 #include <QStandardPaths>
 #include <QSharedPointer>
 #include <QDateTime>
+#include <QUrl>
 
 ConnectionManager::ConnectionManager(QObject *parent)
     : QObject(parent)
@@ -22,6 +23,15 @@ ConnectionManager::ConnectionManager(QObject *parent)
     m_params.bitRate = p.bitRate;
     m_params.codec = QStringLiteral("h264");
     m_params.audio = false;
+
+    // Load persisted settings
+    QSettings settings;
+    m_mode = settings.value(QStringLiteral("connection/mode"), m_mode).toString();
+    m_profile = settings.value(QStringLiteral("connection/profile"), m_profile).toString();
+    const QualityProfile persisted = profileById(m_profile);
+    m_params.maxSize = persisted.maxSize;
+    m_params.maxFps = persisted.maxFps;
+    m_params.bitRate = persisted.bitRate;
 
     connect(&m_video, &VideoStream::frameReady, this, &ConnectionManager::frameReady);
     connect(&m_video, &VideoStream::videoSizeChanged, this, [this](int w, int h) {
@@ -345,41 +355,49 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
     setState(QStringLiteral("connecting"));
     m_connectingSince.start();
 
-    QString err;
-    if (!m_server.start(serial, m_params, &err)) {
-        setState(QStringLiteral("error"), err);
-        return;
-    }
+    // Async: connect to the server's ready/failed signals before starting.
+    // Use Qt::UniqueConnection to avoid duplicate connections on reconnect.
+    disconnect(&m_server, &ScrcpyServer::ready, this, nullptr);
+    disconnect(&m_server, &ScrcpyServer::failed, this, nullptr);
 
-    const int videoFd = m_server.takeVideoFd();
-    const int controlFd = m_server.takeControlFd();
-    if (videoFd < 0 || controlFd < 0) {
+    connect(&m_server, &ScrcpyServer::ready, this, [this, isUsb]() {
+        const int videoFd = m_server.takeVideoFd();
+        const int controlFd = m_server.takeControlFd();
+        if (videoFd < 0 || controlFd < 0) {
+            m_server.stop();
+            setState(QStringLiteral("error"), QStringLiteral("Server sockets unavailable"));
+            return;
+        }
+
+        m_control.setFd(controlFd);
+        m_video.start(videoFd, m_server.codecId());
+
+        setTransport(isUsb ? QStringLiteral("usb") : QStringLiteral("wireless"));
+        setState(QStringLiteral("streaming"));
+
+        refreshDeviceStatus();
+        refreshVolume();
+        m_statusTimer.start();
+
+        if (qEnvironmentVariableIsSet("XAGA_SELFTEST")) {
+            // Diagnostic: KEYCODE_WAKEUP exercises the control channel end to end.
+            m_control.injectKey(224, true, 0);
+            m_control.injectKey(224, false, 0);
+            setVolume(5);
+            sendClipboard(QStringLiteral("xaga-clipboard-selftest"));
+            takeScreenshot(QUrl::fromLocalFile(QStringLiteral("/tmp/opencode/xaga-shot.png")));
+            sendFile(QUrl::fromLocalFile(QStringLiteral("/tmp/opencode/xaga-send-test.txt")));
+            QTimer::singleShot(2500, this, &ConnectionManager::pullClipboard);
+            qInfo() << "[selftest] key + volume + clipboard + screenshot";
+        }
+    }, Qt::QueuedConnection);
+
+    connect(&m_server, &ScrcpyServer::failed, this, [this](const QString &err) {
         m_server.stop();
-        setState(QStringLiteral("error"), QStringLiteral("Server sockets unavailable"));
-        return;
-    }
+        setState(QStringLiteral("error"), err);
+    }, Qt::QueuedConnection);
 
-    m_control.setFd(controlFd);
-    m_video.start(videoFd, m_server.codecId());
-
-    setTransport(isUsb ? QStringLiteral("usb") : QStringLiteral("wireless"));
-    setState(QStringLiteral("streaming"));
-
-    refreshDeviceStatus();
-    refreshVolume();
-    m_statusTimer.start();
-
-    if (qEnvironmentVariableIsSet("XAGA_SELFTEST")) {
-        // Diagnostic: KEYCODE_WAKEUP exercises the control channel end to end.
-        m_control.injectKey(224, true, 0);
-        m_control.injectKey(224, false, 0);
-        setVolume(5);
-        sendClipboard(QStringLiteral("xaga-clipboard-selftest"));
-        takeScreenshot(QUrl::fromLocalFile(QStringLiteral("/tmp/opencode/xaga-shot.png")));
-        sendFile(QUrl::fromLocalFile(QStringLiteral("/tmp/opencode/xaga-send-test.txt")));
-        QTimer::singleShot(2500, this, &ConnectionManager::pullClipboard);
-        qInfo() << "[selftest] key + volume + clipboard + screenshot";
-    }
+    m_server.start(serial, m_params);
 }
 
 void ConnectionManager::stopSession(const QString &reason)
@@ -387,6 +405,7 @@ void ConnectionManager::stopSession(const QString &reason)
     m_statusTimer.stop();
     m_volumeStepTimer.stop();
     m_volumeVerifyTimer.stop();
+    m_clipboardSyncTimer.stop();
 
     m_video.stop();
     m_control.close();
@@ -441,6 +460,7 @@ void ConnectionManager::setMode(const QString &mode)
         return;
     m_mode = mode;
     emit modeChanged();
+    QSettings().setValue(QStringLiteral("connection/mode"), m_mode);
     if (m_state == QLatin1String("streaming"))
         evaluateTransportSwitch();
     else if (m_state == QLatin1String("disconnected"))
@@ -458,6 +478,7 @@ void ConnectionManager::setProfile(const QString &profile)
     m_params.bitRate = p.bitRate;
     emit profileChanged();
     emit settingsChanged();
+    QSettings().setValue(QStringLiteral("connection/profile"), m_profile);
 }
 
 void ConnectionManager::setCustomSettings(int maxSize, int maxFps, int bitRate)
@@ -535,6 +556,7 @@ QString ConnectionManager::deviceIp(const QString &serial) const
 int ConnectionManager::androidKeycode(int qtKey)
 {
     switch (qtKey) {
+    // Navigation
     case Qt::Key_Backspace: return 67;   // KEYCODE_DEL
     case Qt::Key_Delete:    return 112;  // KEYCODE_FORWARD_DEL
     case Qt::Key_Return:
@@ -542,6 +564,7 @@ int ConnectionManager::androidKeycode(int qtKey)
     case Qt::Key_Tab:       return 61;   // KEYCODE_TAB
     case Qt::Key_Escape:    return 4;    // KEYCODE_BACK
     case Qt::Key_Home:      return 3;    // KEYCODE_HOME
+    case Qt::Key_End:       return 123;  // KEYCODE_MOVE_END
     case Qt::Key_Menu:      return 82;   // KEYCODE_MENU
     case Qt::Key_Up:        return 19;
     case Qt::Key_Down:      return 20;
@@ -550,6 +573,60 @@ int ConnectionManager::androidKeycode(int qtKey)
     case Qt::Key_PageUp:    return 92;
     case Qt::Key_PageDown:  return 93;
     case Qt::Key_Space:     return 62;
+    case Qt::Key_Insert:    return 133;  // KEYCODE_INSERT
+
+    // Modifiers
+    case Qt::Key_Shift:     return 59;   // KEYCODE_SHIFT_LEFT
+    case Qt::Key_Control:   return 113;  // KEYCODE_CTRL_LEFT
+    case Qt::Key_Alt:       return 57;   // KEYCODE_ALT_LEFT
+    case Qt::Key_AltGr:     return 6;    // KEYCODE_ALT_RIGHT
+    case Qt::Key_Meta:      return 117;  // KEYCODE_META_LEFT
+
+    // Function keys
+    case Qt::Key_F1:        return 131;  // KEYCODE_F1
+    case Qt::Key_F2:        return 132;
+    case Qt::Key_F3:        return 133;
+    case Qt::Key_F4:        return 134;
+    case Qt::Key_F5:        return 135;
+    case Qt::Key_F6:        return 136;
+    case Qt::Key_F7:        return 137;
+    case Qt::Key_F8:        return 138;
+    case Qt::Key_F9:        return 139;
+    case Qt::Key_F10:       return 140;
+    case Qt::Key_F11:       return 141;
+    case Qt::Key_F12:       return 142;
+
+    // Special characters
+    case Qt::Key_CapsLock:  return 115;  // KEYCODE_CAPS_LOCK
+    case Qt::Key_NumLock:   return 143;  // KEYCODE_NUM_LOCK
+    case Qt::Key_ScrollLock: return 144; // KEYCODE_SCROLL_LOCK
+    case Qt::Key_Print:     return 120;  // KEYCODE_SYSRQ
+    case Qt::Key_Pause:     return 121;  // KEYCODE_BREAK
+
+    // Media keys
+    case Qt::Key_MediaPlay:  return 85;  // KEYCODE_MEDIA_PLAY_PAUSE
+    case Qt::Key_MediaStop:  return 86;  // KEYCODE_MEDIA_STOP
+    case Qt::Key_MediaNext:  return 87;  // KEYCODE_MEDIA_NEXT
+    case Qt::Key_MediaPrevious: return 88; // KEYCODE_MEDIA_PREVIOUS
+    case Qt::Key_MediaTogglePlayPause: return 85;
+    case Qt::Key_VolumeUp:  return 24;   // KEYCODE_VOLUME_UP
+    case Qt::Key_VolumeDown: return 25;  // KEYCODE_VOLUME_DOWN
+    case Qt::Key_VolumeMute: return 164; // KEYCODE_MUTE
+
+    // Punctuation
+    case Qt::Key_Comma:     return 55;
+    case Qt::Key_Period:    return 56;
+    case Qt::Key_Slash:     return 76;
+    case Qt::Key_Semicolon: return 74;
+    case Qt::Key_Apostrophe: return 75;
+    case Qt::Key_BracketLeft: return 71;
+    case Qt::Key_BracketRight: return 72;
+    case Qt::Key_Backslash: return 73;
+    case Qt::Key_Minus:     return 69;
+    case Qt::Key_Equal:     return 70;
+    case Qt::Key_Plus:      return 146;  // KEYCODE_PLUS
+    case Qt::Key_Asterisk:  return 17;   // KEYCODE_STAR
+
     default: break;
     }
 
@@ -608,6 +685,28 @@ void ConnectionManager::handleBack(bool down)
 void ConnectionManager::setDisplayPower(bool on)
 {
     m_control.setDisplayPower(on);
+}
+
+void ConnectionManager::setClipboardSyncEnabled(bool enabled)
+{
+    if (m_clipboardSyncEnabled == enabled)
+        return;
+
+    m_clipboardSyncEnabled = enabled;
+    emit clipboardSyncEnabledChanged();
+
+    if (enabled) {
+        // Poll the phone clipboard every 5 seconds
+        m_clipboardSyncTimer.setInterval(5000);
+        m_clipboardSyncTimer.setSingleShot(false);
+        connect(&m_clipboardSyncTimer, &QTimer::timeout, this, &ConnectionManager::pullClipboard);
+        m_clipboardSyncTimer.start();
+        // Immediate first pull
+        QTimer::singleShot(100, this, &ConnectionManager::pullClipboard);
+    } else {
+        m_clipboardSyncTimer.stop();
+        disconnect(&m_clipboardSyncTimer, &QTimer::timeout, this, &ConnectionManager::pullClipboard);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -818,9 +917,10 @@ void ConnectionManager::takeScreenshot(const QUrl &fileUrl)
             setLastAction(QStringLiteral("Screenshot failed"));
         } else {
             QFile file(path);
-            if (file.open(QIODevice::WriteOnly) && file.write(png) == png.size())
+            if (file.open(QIODevice::WriteOnly) && file.write(png) == png.size()) {
+                m_lastScreenshot = QUrl::fromLocalFile(path).toString();
                 setLastAction(QStringLiteral("Screenshot saved to %1").arg(path));
-            else
+            } else
                 setLastAction(QStringLiteral("Could not write %1").arg(path));
         }
         process->deleteLater();

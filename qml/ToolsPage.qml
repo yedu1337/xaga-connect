@@ -134,6 +134,24 @@ Flickable {
             }
         }
 
+        // Auto-sync toggle
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            Text {
+                text: "Auto-pull clipboard (every 5 s)"
+                color: Theme.text
+                font.pixelSize: 11
+                font.family: Theme.fontFamily
+            }
+            Item { Layout.fillWidth: true }
+            Switch {
+                id: syncSwitch
+                checked: backend.clipboardSyncEnabled
+                onToggled: backend.clipboardSyncEnabled = checked
+            }
+        }
+
         // ---- Media -------------------------------------------------
         Text {
             Layout.topMargin: 6
@@ -303,15 +321,24 @@ Flickable {
             }
         }
 
-        Text {
-            Layout.fillWidth: true
-            visible: backend.lastAction.length > 0
-            text: backend.lastAction
-            color: Theme.muted
-            font.pixelSize: 11
-            wrapMode: Text.WordWrap
-            font.family: Theme.fontFamily
+    // Inline screenshot preview
+    Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: 120
+        radius: 9
+        visible: backend.lastScreenshot.length > 0
+        color: Theme.surfaceAlt
+        border.color: Theme.border
+        border.width: 1
+
+        Image {
+            anchors.fill: parent
+            anchors.margins: 6
+            source: backend.lastScreenshot
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
         }
+    }
 
         // ---- Status ------------------------------------------------
         Text {

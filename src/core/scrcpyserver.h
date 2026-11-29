@@ -4,6 +4,8 @@
 #include <QString>
 #include <QProcess>
 #include <QRandomGenerator>
+#include <QTimer>
+#include <QElapsedTimer>
 
 /**
  * Starts the on-device scrcpy server and hands back the two connected sockets
@@ -27,10 +29,11 @@ public:
     explicit ScrcpyServer(QObject *parent = nullptr);
     ~ScrcpyServer() override;
 
-    bool start(const QString &serial, const Params &params, QString *err);
+    bool start(const QString &serial, const Params &params, QString *err = nullptr);
     void stop();
 
     bool isRunning() const { return m_running; }
+    bool isReady() const { return m_ready; }
     QString deviceName() const { return m_deviceName; }
     quint32 codecId() const { return m_codecId; }
 
@@ -38,12 +41,15 @@ public:
     int takeControlFd();
 
 signals:
-    void logLine(const QString &line);
+    void ready();
     void failed(const QString &message);
+    void logLine(const QString &line);
 
 private:
     static QString serverJarPath();
     static bool readExactly(int fd, void *buf, size_t len, int timeoutMs);
+    void tryReadHandshake();
+    void onConnectTimeout();
 
     QProcess m_process;
     QString m_serial;
@@ -55,5 +61,8 @@ private:
     int m_videoFd = -1;
     int m_controlFd = -1;
     bool m_running = false;
+    bool m_ready = false;
     bool m_forwardActive = false;
+    QTimer m_connectTimer;
+    QElapsedTimer m_handshakeDeadline;
 };
