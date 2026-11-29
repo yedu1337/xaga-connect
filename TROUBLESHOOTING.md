@@ -96,7 +96,16 @@ Check `coredumpctl info` (systemd) or run with `QT_FORCE_STDERR_LOGGING=1`.
 A crash in `QSGSoftwareRenderableNode` means the software renderer was forced
 (`QT_QUICK_BACKEND=software`); run on the real Wayland/X11 session instead.
 
-## Cleanup
+## Phone screen toggle does not work
+
+The screen toggle uses scrcpy's `SET_DISPLAY_POWER` message, which calls
+`SurfaceControl.setDisplayPowerMode()` on Android. Some ROMs restrict this.
+
+- If the command fails, the UI reverts to the previous state and shows an
+  error in the sidebar.
+- Try turning the screen on/off manually on the phone first, then retry.
+- This feature requires no root access and works within the existing ADB
+  permissions.
 
 ```sh
 adb forward --list

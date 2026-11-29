@@ -9,7 +9,6 @@ Item {
 
     property bool videoOnly: false
     signal toggleVideoOnly()
-    property bool screenOff: false
 
     Rectangle {
         anchors.fill: parent
@@ -196,16 +195,15 @@ Item {
 
             Rectangle {
                 width: 40; height: 36; radius: 12
-                color: stage.screenOff ? Theme.accentSoft : (sov.containsMouse ? Theme.surfaceHover : "transparent")
-                Text { anchors.centerIn: parent; text: "◐"; color: stage.screenOff ? Theme.accent : Theme.text; font.pixelSize: 15 }
+                color: !backend.screenOn ? Theme.accentSoft : (sov.containsMouse ? Theme.surfaceHover : "transparent")
+                Text { anchors.centerIn: parent; text: "◐"; color: !backend.screenOn ? Theme.accent : Theme.text; font.pixelSize: 15 }
                 MouseArea {
                     id: sov
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        stage.screenOff = !stage.screenOff;
-                        backend.setDisplayPower(!stage.screenOff);
+                        backend.setScreenOn(!backend.screenOn);
                     }
                 }
             }

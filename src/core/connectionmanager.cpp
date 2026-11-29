@@ -421,7 +421,9 @@ void ConnectionManager::stopSession(const QString &reason)
     m_charging = false;
     m_volume = -1;
     m_volumeLocked = false;
+    m_screenOn = true;
     emit deviceStatusChanged();
+    emit screenOnChanged();
     emit volumeChanged();
 
     setTransport(QStringLiteral("none"));
@@ -650,6 +652,13 @@ int ConnectionManager::androidMeta(int qtModifiers)
 
 void ConnectionManager::handleKey(int key, bool down, int modifiers)
 {
+    // Keyboard shortcut: Ctrl+Shift+S toggles phone screen
+    if (down && (modifiers & Qt::ControlModifier) && (modifiers & Qt::ShiftModifier)
+            && key == Qt::Key_S) {
+        setScreenOn(!m_screenOn);
+        return;
+    }
+
     const int code = androidKeycode(key);
     if (!code)
         return;
@@ -682,9 +691,25 @@ void ConnectionManager::handleBack(bool down)
     m_control.backOrScreenOn(down);
 }
 
+void ConnectionManager::setScreenOn(bool on)
+{
+    if (!m_control.isOpen()) {
+        setLastAction(QStringLiteral("Not connected"));
+        return;
+    }
+    if (m_screenOn == on)
+        return;
+
+    m_screenOn = on;
+    emit screenOnChanged();
+    m_control.setDisplayPower(on);
+    setLastAction(on ? QStringLiteral("Phone screen turned ON")
+                     : QStringLiteral("Phone screen turned OFF"));
+}
+
 void ConnectionManager::setDisplayPower(bool on)
 {
-    m_control.setDisplayPower(on);
+    setScreenOn(on);
 }
 
 void ConnectionManager::setClipboardSyncEnabled(bool enabled)

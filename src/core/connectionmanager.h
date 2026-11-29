@@ -53,6 +53,7 @@ class ConnectionManager : public QObject
     Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(int volumeMax READ volumeMax NOTIFY volumeChanged)
     Q_PROPERTY(bool volumeLocked READ volumeLocked NOTIFY volumeChanged)
+    Q_PROPERTY(bool screenOn READ screenOn WRITE setScreenOn NOTIFY screenOnChanged)
     Q_PROPERTY(bool clipboardSyncEnabled READ clipboardSyncEnabled WRITE setClipboardSyncEnabled NOTIFY clipboardSyncEnabledChanged)
     Q_PROPERTY(QString lastAction READ lastAction NOTIFY lastActionChanged)
     Q_PROPERTY(QString lastScreenshot READ lastScreenshot NOTIFY lastActionChanged)
@@ -92,6 +93,8 @@ public:
     int volume() const { return m_volume; }
     int volumeMax() const { return m_volumeMax; }
     bool volumeLocked() const { return m_volumeLocked; }
+    bool screenOn() const { return m_screenOn; }
+    void setScreenOn(bool on);
     QString lastAction() const { return m_lastAction; }
     QString lastScreenshot() const { return m_lastScreenshot; }
     QString transferStatus() const { return m_transferStatus; }
@@ -153,6 +156,7 @@ signals:
     void clipboardReceived(const QString &text);
     void deviceStatusChanged();
     void volumeChanged();
+    void screenOnChanged();
     void clipboardSyncEnabledChanged();
     void lastActionChanged();
     void transferStatusChanged();
@@ -207,6 +211,7 @@ private:
     bool m_volumeLocked = false;
     int m_volumeStepsRemaining = 0;
     bool m_volumeStepUp = true;
+    bool m_screenOn = true;
     QString m_lastAction;
     QString m_lastScreenshot;
     bool m_clipboardSyncEnabled = false;

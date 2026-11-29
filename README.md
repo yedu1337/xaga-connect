@@ -113,6 +113,18 @@ easily — for features that the ADB channel already exposes. The useful subset
 is implemented natively; see [RESEARCH.md](RESEARCH.md) for the evaluation and
 [ROADMAP.md](ROADMAP.md) for the optional KDE Connect protocol bridge.
 
+## Phone Screen Toggle
+
+Xaga Connect can turn the physical Android phone display **OFF** while continuing
+to mirror and control the phone through the laptop.
+
+- Click the **◐** button in the video toolbar, or press **Ctrl+Shift+S**.
+- The phone's physical display turns off; mirroring and all controls continue.
+- Click again (or press the shortcut) to turn the display back on.
+- The display state resets to ON when a new session starts.
+- Uses scrcpy's `SET_DISPLAY_POWER` message — no root required.
+- Some ROMs may restrict this; the UI reverts and shows an error if it fails.
+
 ## License
 
 GPL-3.0-or-later. The on-device server is the unmodified
