@@ -1,0 +1,203 @@
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QVariantList>
+#include <QImage>
+#include <QProcess>
+#include <QTimer>
+#include <QElapsedTimer>
+#include <QUrl>
+
+#include <functional>
+
+#include "adb.h"
+#include "scrcpyserver.h"
+#include "videostream.h"
+#include "controlchannel.h"
+#include "profiles.h"
+
+/**
+ * Owns the connection state machine and the streaming session.
+ *
+ * States: disconnected -> connecting -> streaming (-> disconnected | error)
+ * Transports: usb, wireless. Mode: auto, usb, wireless.
+ */
+class ConnectionManager : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QString state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QString transport READ transport NOTIFY transportChanged)
+    Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY modeChanged)
+    Q_PROPERTY(QString deviceModel READ deviceModel NOTIFY deviceChanged)
+    Q_PROPERTY(QString deviceName READ deviceName NOTIFY deviceChanged)
+    Q_PROPERTY(QString deviceSerial READ deviceSerial NOTIFY deviceChanged)
+    Q_PROPERTY(bool streaming READ isStreaming NOTIFY streamingChanged)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(QString profile READ profile WRITE setProfile NOTIFY profileChanged)
+    Q_PROPERTY(QVariantList profiles READ profiles CONSTANT)
+    Q_PROPERTY(int maxFps READ maxFps NOTIFY settingsChanged)
+    Q_PROPERTY(int bitRate READ bitRate NOTIFY settingsChanged)
+    Q_PROPERTY(int maxSize READ maxSize NOTIFY settingsChanged)
+    Q_PROPERTY(double fps READ fps NOTIFY fpsChanged)
+    Q_PROPERTY(int videoWidth READ videoWidth NOTIFY videoSizeChanged)
+    Q_PROPERTY(int videoHeight READ videoHeight NOTIFY videoSizeChanged)
+    Q_PROPERTY(bool usbAvailable READ usbAvailable NOTIFY devicesChanged)
+    Q_PROPERTY(bool wirelessAvailable READ wirelessAvailable NOTIFY devicesChanged)
+    Q_PROPERTY(QStringList deviceList READ deviceList NOTIFY devicesChanged)
+    Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged)
+
+    // Device status (battery) and audio state, polled over adb.
+    Q_PROPERTY(int batteryLevel READ batteryLevel NOTIFY deviceStatusChanged)
+    Q_PROPERTY(int batteryTemperature READ batteryTemperature NOTIFY deviceStatusChanged)
+    Q_PROPERTY(bool charging READ charging NOTIFY deviceStatusChanged)
+    Q_PROPERTY(int volume READ volume NOTIFY volumeChanged)
+    Q_PROPERTY(int volumeMax READ volumeMax NOTIFY volumeChanged)
+    Q_PROPERTY(bool volumeLocked READ volumeLocked NOTIFY volumeChanged)
+    Q_PROPERTY(QString lastAction READ lastAction NOTIFY lastActionChanged)
+
+public:
+    explicit ConnectionManager(QObject *parent = nullptr);
+    ~ConnectionManager() override;
+
+    QString state() const { return m_state; }
+    QString transport() const { return m_transport; }
+    QString mode() const { return m_mode; }
+    QString deviceModel() const { return m_deviceModel; }
+    QString deviceName() const { return m_deviceName; }
+    QString deviceSerial() const { return m_serial; }
+    bool isStreaming() const { return m_state == QLatin1String("streaming"); }
+    bool isBusy() const { return m_state == QLatin1String("connecting"); }
+    QString error() const { return m_error; }
+    QString profile() const { return m_profile; }
+    QVariantList profiles() const;
+    int maxFps() const { return m_params.maxFps; }
+    int bitRate() const { return m_params.bitRate; }
+    int maxSize() const { return m_params.maxSize; }
+    double fps() const { return m_fps; }
+    int videoWidth() const { return m_videoW; }
+    int videoHeight() const { return m_videoH; }
+    bool usbAvailable() const { return m_usbAvailable; }
+    bool wirelessAvailable() const { return m_wirelessAvailable; }
+    QStringList deviceList() const { return m_deviceList; }
+    int batteryLevel() const { return m_batteryLevel; }
+    int batteryTemperature() const { return m_batteryTemperature; }
+    bool charging() const { return m_charging; }
+    int volume() const { return m_volume; }
+    int volumeMax() const { return m_volumeMax; }
+    bool volumeLocked() const { return m_volumeLocked; }
+    QString lastAction() const { return m_lastAction; }
+
+    void setMode(const QString &mode);
+    void setProfile(const QString &profile);
+
+public slots:
+    void refresh();
+    void connectDevice();
+    void disconnectDevice();
+    void enableWireless();
+    void connectToHost(const QString &hostPort);
+    void setCustomSettings(int maxSize, int maxFps, int bitRate);
+
+    void handleKey(int key, bool down, int modifiers);
+    void handleText(const QString &text);
+    void handleTouch(int action, double x, double y, int buttons,
+                     int actionButton, double pressure);
+    void handleScroll(double x, double y, double h, double v, int buttons);
+    void handleBack(bool down);
+    void setDisplayPower(bool on);
+
+    // KDE-Connect-style extras, implemented natively over the ADB channel.
+    void refreshDeviceStatus();
+    void refreshVolume();
+    void setVolume(int value);
+    void sendClipboard(const QString &text);
+    void sendHostClipboard();
+    void pullClipboard();
+    void copyToHostClipboard(const QString &text);
+    void sendFile(const QUrl &fileUrl);
+    void takeScreenshot(const QUrl &fileUrl);
+    void mediaAction(const QString &action);
+
+signals:
+    void stateChanged();
+    void transportChanged();
+    void modeChanged();
+    void deviceChanged();
+    void streamingChanged();
+    void errorChanged();
+    void profileChanged();
+    void settingsChanged();
+    void fpsChanged();
+    void videoSizeChanged();
+    void devicesChanged();
+    void frameReady(const QImage &image);
+    void logMessage(const QString &message);
+    void clipboardReceived(const QString &text);
+    void deviceStatusChanged();
+    void volumeChanged();
+    void lastActionChanged();
+
+private slots:
+    void onTrackOutput();
+
+private:
+    void startTrackProcess();
+    void stopTrackProcess();
+    void startSession(const QString &serial, bool isUsb);
+    void stopSession(const QString &reason = QString());
+    void setState(const QString &state, const QString &error = QString());
+    void setTransport(const QString &transport);
+    void updateDevices();
+    void maybeAutoConnect();
+    void evaluateTransportSwitch();
+    QString pickSerial() const;
+    static int androidKeycode(int qtKey);
+    static int androidMeta(int qtModifiers);
+    QString deviceIp(const QString &serial) const;
+    void runAdb(const QStringList &args,
+                std::function<void(bool, const QByteArray &, const QString &)> done);
+    void setLastAction(const QString &message);
+
+    QString m_state = QStringLiteral("disconnected");
+    QString m_transport = QStringLiteral("none");
+    QString m_mode = QStringLiteral("auto");
+    QString m_deviceModel;
+    QString m_deviceName;
+    QString m_serial;
+    QString m_error;
+    QString m_profile = QStringLiteral("balanced");
+    ScrcpyServer::Params m_params;
+    double m_fps = 0.0;
+    int m_videoW = 0;
+    int m_videoH = 0;
+    bool m_usbAvailable = false;
+    bool m_wirelessAvailable = false;
+    QStringList m_deviceList;
+    bool m_userDisconnected = false;
+
+    int m_batteryLevel = -1;
+    int m_batteryTemperature = -1;
+    bool m_charging = false;
+    int m_volume = -1;
+    int m_volumeMax = 15;
+    bool m_volumeLocked = false;
+    int m_volumeStepsRemaining = 0;
+    bool m_volumeStepUp = true;
+    QString m_lastAction;
+
+    ScrcpyServer m_server;
+    VideoStream m_video;
+    ControlChannel m_control;
+
+    QProcess m_track;
+    QTimer m_refreshDebounce;
+    QTimer m_switchTimer;
+    QTimer m_trackRestart;
+    QTimer m_statusTimer;
+    QTimer m_volumeStepTimer;
+    QTimer m_volumeVerifyTimer;
+    QTimer m_clipboardTimeout;
+    QElapsedTimer m_connectingSince;
+};

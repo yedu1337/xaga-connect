@@ -1,0 +1,34 @@
+# Xaga Connect git ignore
+#
+# Build artefacts
+build-asan/
+build/
+tests/Makefile
+tests/controlchannel.o
+tests/controlchannel_test.o
+tests/moc_*.cpp
+tests/.qmake.stash
+tests/tests.pro
+
+# qmake artefacts
+.qmake.stash
+moc_*.cpp
+moc_*.o
+*.meta
+*_autosrc.cpp
+
+# Qt Creator / IDE
+.idea/
+.vscode/
+*.user
+*.kdevproject
+*.kdevsession
+
+# OS specific
+.DS_Store
+Thumbs.db
+xeption.user
+
+# Temporary / runtime
+/tmp/xaga-*
+/tmp/opencode/xaga-*

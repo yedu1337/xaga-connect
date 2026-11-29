@@ -1,0 +1,110 @@
+# Xaga Connect
+
+A local-first Linux ↔ Android companion. It mirrors the phone screen into a
+native Qt window over USB or Wi-Fi, forwards keyboard and mouse input, and adds
+the everyday conveniences people expect from KDE Connect — clipboard, media
+keys, battery state, file transfer, screenshots — without a cloud account, a
+bundled Android app, or root.
+
+```
+┌──────────────────────────── Linux (Qt 6) ───────────────────────────┐
+│  QML UI  ──  ConnectionManager  ──  VideoStream (libavcodec)         │
+│                    │                    ▲                            │
+│                    │ control socket     │ video socket               │
+└────────────────────┼────────────────────┼────────────────────────────┘
+                     │  adb forward       │
+                ┌────▼────────────────────▼────┐
+                │  scrcpy-server (stock 5.0.1) │   runs as uid 2000
+                │  Android 7+ · ARM64          │   no root, no companion app
+                └──────────────────────────────┘
+```
+
+## Status
+
+Tested on the development device (Redmi K50i 5G, Android 17 / SDK 37, ARM64,
+unrooted shell context) over USB on Omarchy (Arch-based, Wayland/Hyprland).
+
+| Feature | State |
+| --- | --- |
+| USB screen mirroring (H.264, 60 fps) | ✅ tested |
+| Keyboard / mouse / touch / scroll injection | ✅ tested |
+| Auto-connect on plug-in, USB ↔ Wi-Fi switching | ✅ tested (USB path) |
+| Wireless ADB (`adb tcpip`) | ⚠️ implemented, **NOT TESTED** — requires `adb tcpip 5555` |
+| Battery / temperature / charging status | ✅ tested |
+| Screenshot to host file | ✅ tested |
+| Send file to `/sdcard/Download` | ✅ tested |
+| Media play/pause/next/prev keys | ✅ tested (dispatched to the media session) |
+| Host → phone clipboard | ✅ tested |
+| Phone → host clipboard | ⚠️ blocked by Android on this ROM (shell clipboard reads) |
+| Absolute volume control | ⚠️ blocked by ROM audio hardening (see below) |
+| Audio forwarding | ❌ not implemented |
+| Notifications, SMS, remote input | ❌ not implemented |
+| Fedora / KDE packaging | ❌ not tested |
+
+## Features
+
+- **Native mirroring.** The scrcpy video stream is decoded in-process with
+  libavcodec and painted by a `QQuickItem`; no SDL window, no external player.
+- **Input that feels local.** Keyboard, mouse hover/clicks, touch, scroll and
+  the Android navigation keys are serialized straight onto the control socket.
+- **Quality profiles.** Balanced, high quality, low latency and battery presets
+  that map to real encoder parameters.
+- **Device awareness.** `adb track-devices` keeps the UI in sync and switches
+  transport automatically when the cable is pulled or plugged.
+- **KDE-Connect-style tools.** Clipboard send/pull, media transport, volume,
+  file push, screenshot, battery/thermal readout — implemented over the same
+  ADB channel instead of adding a second daemon and an Android app.
+
+## Requirements
+
+- Linux with Qt 6.5+ (developed against 6.12), FFmpeg 6+ development headers.
+- `adb` (android-tools) and a stock `scrcpy` package (for
+  `/usr/share/scrcpy/scrcpy-server`).
+- Android 7.0+ (API 24+), ARM64, USB debugging enabled.
+
+## Build
+
+```sh
+git clone <your-fork> xaga-connect
+cd xaga-connect
+mkdir build && cd build
+qmake6 ../xaga-connect.pro
+make -j"$(nproc)"
+./xaga-connect
+```
+
+Dependencies per distribution and udev setup are in
+[INSTALLATION.md](INSTALLATION.md).
+
+## How it works
+
+1. `ConnectionManager` watches `adb track-devices`.
+2. `ScrcpyServer` pushes the stock server jar to `/data/local/tmp`, opens an
+   `adb forward` tunnel, and launches `app_process com.genymobile.scrcpy.Server`.
+3. The server accepts two sockets (video, control) and writes a 64-byte device
+   name followed by a 4-byte codec id.
+4. `VideoStream` demuxes 12-byte packet headers, decodes with libavcodec, and
+   converts to BGRA for the scene graph.
+5. `ControlChannel` serializes input messages and reads clipboard messages back.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the protocol details.
+
+## Security
+
+Local-only, no telemetry, no cloud, no root. Wireless ADB is unencrypted on the
+LAN and is only enabled after an explicit confirmation. See
+[SECURITY.md](SECURITY.md).
+
+## Why not KDE Connect?
+
+KDE Connect needs `kdeconnectd` on the host and the KDE Connect Android app on
+the phone. Neither was installed on the target, and adding both would mean a
+second transport, a second pairing model, and an app the user cannot audit
+easily — for features that the ADB channel already exposes. The useful subset
+is implemented natively; see [RESEARCH.md](RESEARCH.md) for the evaluation and
+[ROADMAP.md](ROADMAP.md) for the optional KDE Connect protocol bridge.
+
+## License
+
+GPL-3.0-or-later. The on-device server is the unmodified
+[scrcpy](https://github.com/Genymobile/scrcpy) server, Apache-2.0.

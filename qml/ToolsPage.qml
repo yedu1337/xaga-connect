@@ -1,0 +1,388 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Dialogs
+import "."
+
+Flickable {
+    id: tools
+
+    property string lastClipboard: ""
+
+    contentWidth: width
+    contentHeight: content.implicitHeight
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+
+    Connections {
+        target: backend
+        function onClipboardReceived(text) { tools.lastClipboard = text }
+    }
+
+    ColumnLayout {
+        id: content
+        width: tools.width
+        spacing: 10
+
+        // ---- Clipboard ---------------------------------------------
+        Text {
+            text: "CLIPBOARD"
+            color: Theme.faint
+            font.pixelSize: 10
+            font.bold: true
+            font.letterSpacing: 1.2
+            font.family: Theme.fontFamily
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 36
+                radius: 9
+                color: sh.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
+                border.color: Theme.border
+                border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    text: "Send host clipboard"
+                    color: Theme.text
+                    font.pixelSize: 11
+                    font.family: Theme.fontFamily
+                }
+                MouseArea {
+                    id: sh
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: backend.sendHostClipboard()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 36
+                radius: 9
+                color: ph.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
+                border.color: Theme.border
+                border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    text: "Pull from phone"
+                    color: Theme.text
+                    font.pixelSize: 11
+                    font.family: Theme.fontFamily
+                }
+                MouseArea {
+                    id: ph
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: backend.pullClipboard()
+                }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 78
+            radius: 9
+            color: Theme.surfaceAlt
+            border.color: Theme.border
+            border.width: 1
+
+            TextArea {
+                id: clipArea
+                anchors.fill: parent
+                anchors.margins: 8
+                readOnly: true
+                wrapMode: TextArea.Wrap
+                color: Theme.text
+                font.pixelSize: 11
+                font.family: Theme.fontFamily
+                placeholderText: "Clipboard from the phone appears here"
+                placeholderTextColor: Theme.faint
+                text: tools.lastClipboard
+                background: null
+                selectByMouse: true
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 32
+            radius: 8
+            visible: tools.lastClipboard.length > 0
+            color: cp.containsMouse ? Theme.surfaceHover : "transparent"
+            border.color: Theme.border
+            border.width: 1
+            Text {
+                anchors.centerIn: parent
+                text: "Copy received text to host"
+                color: Theme.muted
+                font.pixelSize: 11
+                font.family: Theme.fontFamily
+            }
+            MouseArea {
+                id: cp
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: backend.copyToHostClipboard(tools.lastClipboard)
+            }
+        }
+
+        // ---- Media -------------------------------------------------
+        Text {
+            Layout.topMargin: 6
+            text: "MEDIA & VOLUME"
+            color: Theme.faint
+            font.pixelSize: 10
+            font.bold: true
+            font.letterSpacing: 1.2
+            font.family: Theme.fontFamily
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Repeater {
+                model: [
+                    { label: "Prev", action: "prev" },
+                    { label: "Play / Pause", action: "playpause" },
+                    { label: "Next", action: "next" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    radius: 9
+                    color: mb.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
+                    border.color: Theme.border
+                    border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: Theme.text
+                        font.pixelSize: 11
+                        font.family: Theme.fontFamily
+                    }
+                    MouseArea {
+                        id: mb
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backend.mediaAction(modelData.action)
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            Text {
+                text: "🔈"
+                color: Theme.muted
+                font.pixelSize: 14
+            }
+
+            Slider {
+                id: volumeSlider
+                Layout.fillWidth: true
+                implicitHeight: 26
+                from: 0
+                to: Math.max(1, backend.volumeMax)
+                stepSize: 1
+                value: backend.volume < 0 ? 0 : backend.volume
+                enabled: backend.streaming
+                onMoved: backend.setVolume(Math.round(value))
+
+                background: Rectangle {
+                    x: volumeSlider.leftPadding
+                    y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
+                    width: volumeSlider.availableWidth
+                    height: 4
+                    radius: 2
+                    color: Theme.border
+
+                    Rectangle {
+                        width: volumeSlider.visualPosition * parent.width
+                        height: parent.height
+                        radius: 2
+                        color: Theme.accent
+                    }
+                }
+                handle: Rectangle {
+                    x: volumeSlider.leftPadding + volumeSlider.visualPosition
+                       * (volumeSlider.availableWidth - width)
+                    y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
+                    width: 14
+                    height: 14
+                    radius: 7
+                    color: volumeSlider.pressed ? "#7FD4FF" : Theme.accent
+                }
+            }
+
+            Text {
+                text: backend.volume < 0 ? "—" : backend.volume + "/" + backend.volumeMax
+                color: Theme.muted
+                font.pixelSize: 11
+                font.family: "monospace"
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: backend.volumeLocked
+            text: "The phone did not apply the change. Android only routes volume keys to the media stream while media is playing; some ROMs block shell volume control entirely."
+            color: Theme.warning
+            font.pixelSize: 10
+            wrapMode: Text.WordWrap
+            font.family: Theme.fontFamily
+        }
+
+        // ---- Transfer ----------------------------------------------
+        Text {
+            Layout.topMargin: 6
+            text: "TRANSFER"
+            color: Theme.faint
+            font.pixelSize: 10
+            font.bold: true
+            font.letterSpacing: 1.2
+            font.family: Theme.fontFamily
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 36
+            radius: 9
+            color: sf.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
+            border.color: Theme.border
+            border.width: 1
+            Text {
+                anchors.centerIn: parent
+                text: "Send file to phone…"
+                color: Theme.text
+                font.pixelSize: 11
+                font.family: Theme.fontFamily
+            }
+            MouseArea {
+                id: sf
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: sendDialog.open()
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 36
+            radius: 9
+            color: ss.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
+            border.color: Theme.border
+            border.width: 1
+            Text {
+                anchors.centerIn: parent
+                text: "Save screenshot…"
+                color: Theme.text
+                font.pixelSize: 11
+                font.family: Theme.fontFamily
+            }
+            MouseArea {
+                id: ss
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: shotDialog.open()
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: backend.lastAction.length > 0
+            text: backend.lastAction
+            color: Theme.muted
+            font.pixelSize: 11
+            wrapMode: Text.WordWrap
+            font.family: Theme.fontFamily
+        }
+
+        // ---- Status ------------------------------------------------
+        Text {
+            Layout.topMargin: 6
+            text: "STATUS"
+            color: Theme.faint
+            font.pixelSize: 10
+            font.bold: true
+            font.letterSpacing: 1.2
+            font.family: Theme.fontFamily
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            Text {
+                Layout.fillWidth: true
+                text: backend.batteryLevel < 0
+                      ? "Battery status unavailable"
+                      : (backend.batteryLevel + "%"
+                         + (backend.batteryTemperature > 0
+                            ? " · " + (backend.batteryTemperature / 10).toFixed(1) + "°C" : "")
+                         + (backend.charging ? " · charging" : ""))
+                color: Theme.text
+                font.pixelSize: 11
+                font.family: Theme.fontFamily
+            }
+
+            Rectangle {
+                implicitWidth: 66
+                implicitHeight: 28
+                radius: 8
+                color: rf.containsMouse ? Theme.surfaceHover : "transparent"
+                border.color: Theme.border
+                Text {
+                    anchors.centerIn: parent
+                    text: "Refresh"
+                    color: Theme.muted
+                    font.pixelSize: 10
+                    font.family: Theme.fontFamily
+                }
+                MouseArea {
+                    id: rf
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        backend.refreshDeviceStatus();
+                        backend.refreshVolume();
+                    }
+                }
+            }
+        }
+
+        Item { Layout.fillHeight: true; implicitHeight: 8 }
+    }
+
+    FileDialog {
+        id: sendDialog
+        title: "Send file to phone"
+        fileMode: FileDialog.OpenFile
+        onAccepted: backend.sendFile(selectedFile)
+    }
+
+    FileDialog {
+        id: shotDialog
+        title: "Save screenshot"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "png"
+        nameFilters: ["PNG images (*.png)"]
+        onAccepted: backend.takeScreenshot(selectedFile)
+    }
+}
