@@ -56,6 +56,11 @@ class ConnectionManager : public QObject
     Q_PROPERTY(bool clipboardSyncEnabled READ clipboardSyncEnabled WRITE setClipboardSyncEnabled NOTIFY clipboardSyncEnabledChanged)
     Q_PROPERTY(QString lastAction READ lastAction NOTIFY lastActionChanged)
     Q_PROPERTY(QString lastScreenshot READ lastScreenshot NOTIFY lastActionChanged)
+    Q_PROPERTY(QString transferStatus READ transferStatus NOTIFY transferStatusChanged)
+    Q_PROPERTY(int transferProgress READ transferProgress NOTIFY transferProgressChanged)
+    Q_PROPERTY(QString transferFileName READ transferFileName NOTIFY transferFileNameChanged)
+    Q_PROPERTY(qint64 transferBytes READ transferBytes NOTIFY transferBytesChanged)
+    Q_PROPERTY(qint64 transferTotal READ transferTotal NOTIFY transferTotalChanged)
 
 public:
     explicit ConnectionManager(QObject *parent = nullptr);
@@ -89,6 +94,14 @@ public:
     bool volumeLocked() const { return m_volumeLocked; }
     QString lastAction() const { return m_lastAction; }
     QString lastScreenshot() const { return m_lastScreenshot; }
+    QString transferStatus() const { return m_transferStatus; }
+    int transferProgress() const { return m_transferProgress; }
+    QString transferFileName() const { return m_transferFileName; }
+    qint64 transferBytes() const { return m_transferBytes; }
+    qint64 transferTotal() const { return m_transferTotal; }
+
+    void cancelTransfer();
+    void sendFiles(const QVariantList &fileUrls);
     bool clipboardSyncEnabled() const { return m_clipboardSyncEnabled; }
     void setClipboardSyncEnabled(bool enabled);
 
@@ -142,6 +155,11 @@ signals:
     void volumeChanged();
     void clipboardSyncEnabledChanged();
     void lastActionChanged();
+    void transferStatusChanged();
+    void transferProgressChanged();
+    void transferFileNameChanged();
+    void transferBytesChanged();
+    void transferTotalChanged();
 
 private slots:
     void onTrackOutput();
@@ -193,6 +211,16 @@ private:
     QString m_lastScreenshot;
     bool m_clipboardSyncEnabled = false;
     QTimer m_clipboardSyncTimer;
+
+    // File transfer state
+    QString m_transferStatus = QStringLiteral("idle");
+    int m_transferProgress = 0;
+    QString m_transferFileName;
+    qint64 m_transferBytes = 0;
+    qint64 m_transferTotal = 0;
+    QProcess *m_transferProcess = nullptr;
+    QStringList m_transferQueue;
+    int m_transferIndex = 0;
 
     ScrcpyServer m_server;
     VideoStream m_video;

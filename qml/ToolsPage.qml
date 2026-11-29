@@ -275,6 +275,91 @@ Flickable {
             font.family: Theme.fontFamily
         }
 
+        // Transfer progress
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 64
+            radius: 9
+            visible: backend.transferStatus !== "idle" && backend.transferStatus !== "cancelled"
+            color: Theme.surfaceAlt
+            border.color: Theme.border
+            border.width: 1
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 4
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        text: backend.transferFileName
+                        color: Theme.text
+                        font.pixelSize: 11
+                        font.family: Theme.fontFamily
+                        elide: Text.ElideMiddle
+                        Layout.fillWidth: true
+                    }
+                    Text {
+                        text: backend.transferStatus === "completed" ? "✓ Done"
+                            : backend.transferStatus === "failed" ? "✗ Failed"
+                            : backend.transferProgress + "%"
+                        color: backend.transferStatus === "completed" ? Theme.success
+                            : backend.transferStatus === "failed" ? Theme.danger
+                            : Theme.accent
+                        font.pixelSize: 11
+                        font.bold: true
+                        font.family: Theme.fontFamily
+                    }
+                }
+
+                ProgressBar {
+                    Layout.fillWidth: true
+                    implicitHeight: 4
+                    from: 0
+                    to: 100
+                    value: backend.transferProgress
+                    indeterminate: backend.transferStatus === "transferring" && backend.transferProgress === 0
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        text: backend.transferBytes > 0
+                              ? (backend.transferBytes / 1024).toFixed(0) + " KB / " + (backend.transferTotal / 1024).toFixed(0) + " KB"
+                              : ""
+                        color: Theme.muted
+                        font.pixelSize: 10
+                        font.family: Theme.fontFamily
+                    }
+                    Item { Layout.fillWidth: true }
+                    Rectangle {
+                        visible: backend.transferStatus === "transferring"
+                        implicitWidth: 50
+                        implicitHeight: 22
+                        radius: 6
+                        color: cancelMa.containsMouse ? Theme.surfaceHover : "transparent"
+                        border.color: Theme.border
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Cancel"
+                            color: Theme.danger
+                            font.pixelSize: 10
+                            font.family: Theme.fontFamily
+                        }
+                        MouseArea {
+                            id: cancelMa
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: backend.cancelTransfer()
+                        }
+                    }
+                }
+            }
+        }
+
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 36

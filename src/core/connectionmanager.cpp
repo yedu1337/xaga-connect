@@ -855,6 +855,44 @@ void ConnectionManager::copyToHostClipboard(const QString &text)
     setLastAction(QStringLiteral("Copied to host clipboard"));
 }
 
+void ConnectionManager::cancelTransfer()
+{
+    if (m_transferProcess && m_transferProcess->state() != QProcess::NotRunning) {
+        m_transferProcess->kill();
+        m_transferProcess->waitForFinished(3000);
+    }
+    m_transferProcess = nullptr;
+    m_transferQueue.clear();
+    m_transferIndex = 0;
+    m_transferStatus = QStringLiteral("cancelled");
+    m_transferProgress = 0;
+    m_transferFileName.clear();
+    m_transferBytes = 0;
+    m_transferTotal = 0;
+    emit transferStatusChanged();
+    emit transferProgressChanged();
+    emit transferFileNameChanged();
+    emit transferBytesChanged();
+    emit transferTotalChanged();
+    setLastAction(QStringLiteral("Transfer cancelled"));
+}
+
+void ConnectionManager::sendFiles(const QVariantList &fileUrls)
+{
+    m_transferQueue.clear();
+    for (const QVariant &v : fileUrls) {
+        const QString path = v.toUrl().toLocalFile();
+        if (!path.isEmpty())
+            m_transferQueue.append(path);
+    }
+    if (m_transferQueue.isEmpty()) {
+        setLastAction(QStringLiteral("No files to transfer"));
+        return;
+    }
+    m_transferIndex = 0;
+    sendFile(QUrl::fromLocalFile(m_transferQueue.first()));
+}
+
 void ConnectionManager::sendFile(const QUrl &fileUrl)
 {
     const QString path = fileUrl.toLocalFile();
@@ -873,14 +911,98 @@ void ConnectionManager::sendFile(const QUrl &fileUrl)
 
     QString name = info.fileName();
     name.replace(QLatin1Char('/'), QLatin1Char('_'));
+
+    // Set up transfer state
+    m_transferFileName = name;
+    m_transferTotal = info.size();
+    m_transferBytes = 0;
+    m_transferProgress = 0;
+    m_transferStatus = QStringLiteral("transferring");
+    emit transferFileNameChanged();
+    emit transferTotalChanged();
+    emit transferBytesChanged();
+    emit transferProgressChanged();
+    emit transferStatusChanged();
+
     setLastAction(QStringLiteral("Sending %1…").arg(name));
 
-    runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("push"), path,
-            QStringLiteral("/sdcard/Download/") + name},
-           [this, name](bool ok, const QByteArray &, const QString &err) {
-        setLastAction(ok ? QStringLiteral("Sent %1 to Download").arg(name)
-                         : QStringLiteral("Send failed: %1").arg(err));
+    // Clean up previous process
+    if (m_transferProcess) {
+        m_transferProcess->kill();
+        m_transferProcess->deleteLater();
+        m_transferProcess = nullptr;
+    }
+
+    m_transferProcess = new QProcess(this);
+    m_transferProcess->setProgram(Adb::executable());
+    m_transferProcess->setArguments({QStringLiteral("-s"), m_serial, QStringLiteral("push"),
+                                    path, QStringLiteral("/sdcard/Download/") + name});
+
+    // Track progress via readyReadStandardOutput
+    connect(m_transferProcess, &QProcess::readyReadStandardOutput, this, [this]() {
+        if (!m_transferProcess)
+            return;
+        const QString out = QString::fromUtf8(m_transferProcess->readAllStandardOutput());
+        // Parse adb push output: "filename: 1 file pushed, 0 skipped. X.X MB/s (N bytes in T.TTs)"
+        // or partial progress lines
+        static const QRegularExpression reBytes(QStringLiteral("(\\d+)\\s+bytes"));
+        const auto m = reBytes.match(out);
+        if (m.hasMatch()) {
+            m_transferBytes = m.captured(1).toLongLong();
+            if (m_transferTotal > 0) {
+                m_transferProgress = qMin(100, static_cast<int>((m_transferBytes * 100) / m_transferTotal));
+                emit transferProgressChanged();
+                emit transferBytesChanged();
+            }
+        }
     });
+
+    connect(m_transferProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, name](int code, QProcess::ExitStatus status) {
+        if (status == QProcess::NormalExit && code == 0) {
+            m_transferProgress = 100;
+            m_transferBytes = m_transferTotal;
+            m_transferStatus = QStringLiteral("completed");
+            setLastAction(QStringLiteral("Sent %1 to Download").arg(name));
+        } else {
+            m_transferStatus = QStringLiteral("failed");
+            setLastAction(QStringLiteral("Send failed"));
+        }
+        emit transferProgressChanged();
+        emit transferBytesChanged();
+        emit transferStatusChanged();
+
+        m_transferProcess->deleteLater();
+        m_transferProcess = nullptr;
+
+        // Process next file in queue
+        m_transferIndex++;
+        if (m_transferIndex < m_transferQueue.size()) {
+            QTimer::singleShot(100, this, [this]() {
+                sendFile(QUrl::fromLocalFile(m_transferQueue.at(m_transferIndex)));
+            });
+        } else {
+            m_transferQueue.clear();
+            m_transferIndex = 0;
+        }
+    });
+
+    connect(m_transferProcess, &QProcess::errorOccurred, this,
+            [this](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return;
+        m_transferStatus = QStringLiteral("failed");
+        m_transferProgress = 0;
+        setLastAction(QStringLiteral("Transfer failed: adb not found"));
+        emit transferStatusChanged();
+        emit transferProgressChanged();
+        if (m_transferProcess) {
+            m_transferProcess->deleteLater();
+            m_transferProcess = nullptr;
+        }
+    });
+
+    m_transferProcess->start();
 }
 
 void ConnectionManager::takeScreenshot(const QUrl &fileUrl)
