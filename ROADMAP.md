@@ -48,9 +48,9 @@ what actually works today.
 
 ## Later
 
-- [ ] **Audio forwarding.** Requires `audio=true` on the server plus an
-      `QAudioSink` (or PipeWire) output path; the protocol is already available
-      in scrcpy 5.x. Expect a separate latency budget.
+- [x] **Audio forwarding.** scrcpy audio capture with raw PCM, decoded via
+      FFmpeg and played through Qt Multimedia (QAudioSink). Laptop/Phone toggle
+      in ToolsPage. Session restart required for mode switching.
 - [ ] **TLS wireless pairing.** `adb pair` + mDNS `_adb-tls-pairing._tcp`
       instead of `adb tcpip 5555`, so wireless ADB is encrypted.
 - [ ] **Notifications.** Read-only notification mirroring by parsing

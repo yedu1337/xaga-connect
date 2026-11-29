@@ -113,3 +113,14 @@ adb forward --remove-all
 adb shell rm -f /data/local/tmp/scrcpy-server.jar
 adb usb           # leave TCP mode
 ```
+
+## Audio forwarding does not work
+
+Audio forwarding uses scrcpy's audio capture and Qt Multimedia's QAudioSink.
+
+- Verify your Qt Multimedia installation: `pkg-config --exists Qt6Multimedia && echo OK`
+- Check if the audio output device supports 48kHz stereo PCM.
+- Some Android ROMs may block audio capture. Check the server log for
+  audio-related errors.
+- Switching between Laptop and Phone modes requires a session restart.
+- If audio stutters, try reducing the video quality profile.

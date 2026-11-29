@@ -125,6 +125,29 @@ to mirror and control the phone through the laptop.
 - Uses scrcpy's `SET_DISPLAY_POWER` message — no root required.
 - Some ROMs may restrict this; the UI reverts and shows an error if it fails.
 
+## Audio Routing
+
+Xaga Connect can forward phone audio to your laptop speakers.
+
+### Modes
+
+- **Phone** (default): Audio plays through the phone's speaker.
+- **Laptop**: Phone audio is forwarded to your laptop's audio output.
+
+### Usage
+
+1. Open the **Tools** tab.
+2. Under **AUDIO OUTPUT**, select **Laptop** or **Phone**.
+3. The session will briefly reconnect with the new audio setting.
+
+### Notes
+
+- Uses scrcpy's audio forwarding with raw PCM (48kHz, stereo).
+- Audio is decoded using FFmpeg and played through Qt Multimedia (QAudioSink).
+- Switching audio modes requires a session restart (brief interruption).
+- The physical screen state and audio destination are independent controls.
+- If audio forwarding fails, the UI reverts to Phone mode.
+
 ## License
 
 GPL-3.0-or-later. The on-device server is the unmodified
