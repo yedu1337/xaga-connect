@@ -175,6 +175,7 @@ bool ScrcpyServer::start(const QString &serial, const Params &params, QString *e
          << QStringLiteral("audio=%1").arg(params.audio ? "true" : "false")
          << QStringLiteral("audio_codec=%1").arg(params.audio ? "raw" : "opus")
          << QStringLiteral("audio_source=%1").arg(params.audioSource)
+         << QStringLiteral("audio_dup=%1").arg(params.audioDup ? "true" : "false")
          << QStringLiteral("control=true")
          << QStringLiteral("clipboard_autosync=false")
          << QStringLiteral("power_on=true")

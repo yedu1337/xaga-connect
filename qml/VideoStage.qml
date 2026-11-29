@@ -7,8 +7,12 @@ import "."
 Item {
     id: stage
 
-    property bool videoOnly: false
-    signal toggleVideoOnly()
+    readonly property real videoAspect: backend.videoHeight > 0
+                                        ? backend.videoWidth / backend.videoHeight : 0.435
+    readonly property real shownVideoWidth: backend.streaming && videoAspect > 0
+                                           ? Math.min(width, height * videoAspect) : 0
+    readonly property real sideGap: Math.max(0, (width - shownVideoWidth) / 2)
+    readonly property real sideButtonWidth: Math.min(42, sideGap - 12)
 
     Rectangle {
         anchors.fill: parent
@@ -19,8 +23,8 @@ Item {
         id: video
         objectName: "videoItem"
         anchors.fill: parent
-        visible: backend.streaming
-        focus: backend.streaming
+        visible: backend.streaming && backend.mirrorOn
+        focus: backend.streaming && backend.mirrorOn
 
         onKeyPressed: (key, modifiers) => backend.handleKey(key, true, modifiers)
         onKeyReleased: (key, modifiers) => backend.handleKey(key, false, modifiers)
@@ -35,12 +39,199 @@ Item {
         anchors.fill: parent
         visible: backend.streaming
         onDropped: (drop) => {
-            if (drop.hasUrls) {
-                for (let i = 0; i < drop.urls.length; ++i) {
-                    backend.sendFile(drop.urls[i]);
+            if (drop.hasUrls)
+                backend.sendFiles(drop.urls);
+        }
+    }
+
+    // ---- Side controls (only in the blank space beside the mirror) ----
+    Item {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: stage.sideGap
+        visible: backend.streaming && backend.mirrorOn && backend.sideControlsVisible
+                 && stage.sideGap >= 48
+
+        ColumnLayout {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 28
+            spacing: 6
+
+            Repeater {
+                model: [
+                    { icon: "◁", code: 4, tip: "Back" },
+                    { icon: "◉", code: 3, tip: "Home" },
+                    { icon: "▣", code: 187, tip: "Recents" },
+                    { icon: "⏻", code: 26, tip: "Power" }
+                ]
+                delegate: Rectangle {
+                    Layout.preferredWidth: stage.sideButtonWidth
+                    Layout.preferredHeight: 28
+                    radius: 8
+                    color: keyHover.containsMouse ? Theme.surfaceHover : "#99101820"
+                    border.color: Theme.border
+                    ToolTip.visible: keyHover.containsMouse
+                    ToolTip.text: modelData.tip
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.icon
+                        color: Theme.text
+                        font.pixelSize: 13
+                        font.family: Theme.fontFamily
+                    }
+                    MouseArea {
+                        id: keyHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            backend.handleAndroidKey(modelData.code, true, 0);
+                            backend.handleAndroidKey(modelData.code, false, 0);
+                        }
+                    }
                 }
             }
         }
+    }
+
+    Item {
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        width: stage.sideGap
+        visible: backend.streaming && backend.mirrorOn && backend.sideControlsVisible
+                 && stage.sideGap >= 48
+
+        ColumnLayout {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 28
+            spacing: 6
+
+            Rectangle {
+                Layout.preferredWidth: stage.sideButtonWidth
+                Layout.preferredHeight: 28
+                radius: 8
+                color: volDownHover.containsMouse ? Theme.surfaceHover : "#99101820"
+                border.color: Theme.border
+                ToolTip.visible: volDownHover.containsMouse
+                ToolTip.text: "Volume down"
+                Text {
+                    anchors.centerIn: parent
+                    text: "−"
+                    color: Theme.text
+                    font.pixelSize: 14
+                    font.family: Theme.fontFamily
+                }
+                MouseArea {
+                    id: volDownHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        backend.handleAndroidKey(25, true, 0);
+                        backend.handleAndroidKey(25, false, 0);
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.preferredWidth: stage.sideButtonWidth
+                Layout.preferredHeight: 28
+                radius: 8
+                color: volUpHover.containsMouse ? Theme.surfaceHover : "#99101820"
+                border.color: Theme.border
+                ToolTip.visible: volUpHover.containsMouse
+                ToolTip.text: "Volume up"
+                Text {
+                    anchors.centerIn: parent
+                    text: "+"
+                    color: Theme.text
+                    font.pixelSize: 14
+                    font.family: Theme.fontFamily
+                }
+                MouseArea {
+                    id: volUpHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        backend.handleAndroidKey(24, true, 0);
+                        backend.handleAndroidKey(24, false, 0);
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.preferredWidth: stage.sideButtonWidth
+                Layout.preferredHeight: 28
+                radius: 8
+                color: !backend.screenOn ? Theme.accentSoft
+                       : (screenHover.containsMouse ? Theme.surfaceHover : "#99101820")
+                border.color: Theme.border
+                ToolTip.visible: screenHover.containsMouse
+                ToolTip.text: backend.screenOn
+                              ? "Turn phone screen off (laptop stays on)"
+                              : "Turn phone screen on"
+                Text {
+                    anchors.centerIn: parent
+                    text: "◐"
+                    color: backend.screenOn ? Theme.text : Theme.accent
+                    font.pixelSize: 13
+                    font.family: Theme.fontFamily
+                }
+                MouseArea {
+                    id: screenHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: backend.setScreenOn(!backend.screenOn)
+                }
+            }
+
+            Rectangle {
+                Layout.preferredWidth: stage.sideButtonWidth
+                Layout.preferredHeight: 28
+                radius: 8
+                color: (!backend.screenOn && !backend.mirrorOn) ? Theme.accentSoft
+                       : (bothHover.containsMouse ? Theme.surfaceHover : "#99101820")
+                border.color: Theme.border
+                ToolTip.visible: bothHover.containsMouse
+                ToolTip.text: (!backend.screenOn && !backend.mirrorOn)
+                              ? "Turn phone + laptop display on"
+                              : "Turn phone + laptop display off"
+                Text {
+                    anchors.centerIn: parent
+                    text: "◑"
+                    color: (!backend.screenOn && !backend.mirrorOn) ? Theme.accent : Theme.text
+                    font.pixelSize: 13
+                    font.family: Theme.fontFamily
+                }
+                MouseArea {
+                    id: bothHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        const restore = !backend.screenOn && !backend.mirrorOn;
+                        backend.setScreenOn(restore);
+                        backend.setMirrorOn(restore);
+                    }
+                }
+            }
+        }
+    }
+
+    Text {
+        anchors.centerIn: parent
+        visible: backend.streaming && !backend.mirrorOn
+        text: "Laptop display off\nUSB link and audio remain active"
+        horizontalAlignment: Text.AlignHCenter
+        color: Theme.faint
+        font.pixelSize: 12
+        font.family: Theme.fontFamily
     }
 
     // ---- Placeholder -------------------------------------------------
@@ -72,141 +263,11 @@ Item {
         Text {
             Layout.alignment: Qt.AlignHCenter
             text: backend.usbAvailable ? "USB device detected — press Connect"
-                : backend.wirelessAvailable ? "Wireless device detected — press Connect"
-                : "Plug in the phone with USB debugging enabled"
+                  : backend.wirelessAvailable ? "Wireless device detected — press Connect"
+                  : "Plug in the phone with USB debugging enabled"
             color: Theme.muted
             font.pixelSize: 12
             font.family: Theme.fontFamily
-        }
-    }
-
-    // ---- Top overlay -------------------------------------------------
-    RowLayout {
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.margins: 14
-        spacing: 8
-        visible: backend.streaming
-
-        Rectangle {
-            implicitWidth: statText.implicitWidth + 22
-            implicitHeight: 26
-            radius: 13
-            color: "#99101820"
-            border.color: Theme.border
-            Text {
-                id: statText
-                anchors.centerIn: parent
-                text: (backend.transport === "usb" ? "USB" : "Wi-Fi")
-                      + " · " + backend.videoWidth + "×" + backend.videoHeight
-                      + " · " + backend.fps.toFixed(0) + " fps"
-                color: Theme.text
-                font.pixelSize: 11
-                font.family: Theme.fontFamily
-            }
-        }
-
-        Item { Layout.fillWidth: true }
-
-        Rectangle {
-            implicitWidth: 32; implicitHeight: 26; radius: 13
-            color: vma.containsMouse ? Theme.surfaceHover : "#99101820"
-            border.color: Theme.border
-            Text { anchors.centerIn: parent; text: videoOnly ? "⤡" : "⤢"; color: Theme.text; font.pixelSize: 13 }
-            MouseArea {
-                id: vma
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: stage.toggleVideoOnly()
-            }
-        }
-    }
-
-    // ---- Bottom toolbar ---------------------------------------------
-    Rectangle {
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: 18
-        visible: backend.streaming
-        implicitWidth: toolbarRow.implicitWidth + 20
-        implicitHeight: 48
-        radius: 24
-        color: "#CC101820"
-        border.color: Theme.border
-
-        RowLayout {
-            id: toolbarRow
-            anchors.centerIn: parent
-            spacing: 4
-
-            Repeater {
-                model: [
-                    { icon: "◁", code: 4,  tip: "Back" },
-                    { icon: "◉", code: 3,  tip: "Home" },
-                    { icon: "▣", code: 187, tip: "Recents" }
-                ]
-                delegate: Rectangle {
-                    required property var modelData
-                    width: 40; height: 36; radius: 12
-                    color: hov.containsMouse ? Theme.surfaceHover : "transparent"
-                    Text { anchors.centerIn: parent; text: modelData.icon; color: Theme.text; font.pixelSize: 15 }
-                    MouseArea {
-                        id: hov
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            backend.handleAndroidKey(modelData.code, true, 0);
-                            backend.handleAndroidKey(modelData.code, false, 0);
-                        }
-                    }
-                }
-            }
-
-            Rectangle { width: 1; height: 22; color: Theme.border }
-
-            Repeater {
-                model: [
-                    { icon: "−", code: 25, tip: "Volume down" },
-                    { icon: "+", code: 24, tip: "Volume up" },
-                    { icon: "⏻", code: 26, tip: "Power" }
-                ]
-                delegate: Rectangle {
-                    required property var modelData
-                    width: 40; height: 36; radius: 12
-                    color: hov2.containsMouse ? Theme.surfaceHover : "transparent"
-                    Text { anchors.centerIn: parent; text: modelData.icon; color: Theme.text; font.pixelSize: 15 }
-                    MouseArea {
-                        id: hov2
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            backend.handleAndroidKey(modelData.code, true, 0);
-                            backend.handleAndroidKey(modelData.code, false, 0);
-                        }
-                    }
-                }
-            }
-
-            Rectangle { width: 1; height: 22; color: Theme.border }
-
-            Rectangle {
-                width: 40; height: 36; radius: 12
-                color: !backend.screenOn ? Theme.accentSoft : (sov.containsMouse ? Theme.surfaceHover : "transparent")
-                Text { anchors.centerIn: parent; text: "◐"; color: !backend.screenOn ? Theme.accent : Theme.text; font.pixelSize: 15 }
-                MouseArea {
-                    id: sov
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        backend.setScreenOn(!backend.screenOn);
-                    }
-                }
-            }
         }
     }
 }

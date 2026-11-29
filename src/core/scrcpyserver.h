@@ -25,6 +25,7 @@ public:
         QString codec = QStringLiteral("h264");
         bool audio = false;
         QString audioSource = QStringLiteral("output");  // output, playback
+        bool audioDup = false;  // playback source: keep audio on the device too
     };
 
     explicit ScrcpyServer(QObject *parent = nullptr);

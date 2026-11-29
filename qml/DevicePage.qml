@@ -6,7 +6,12 @@ import "."
 ColumnLayout {
     id: devicePage
 
-    spacing: 14
+    property bool compact: false
+    property int buttonHeight: compact ? 24 : 30
+    property int bigButtonHeight: compact ? 30 : 36
+    property int fieldHeight: compact ? 26 : 32
+
+    spacing: compact ? 8 : 14
 
     // ---- Device card -----------------------------------------------
     Rectangle {
@@ -77,6 +82,17 @@ ColumnLayout {
                 font.pixelSize: 10
                 font.family: "monospace"
                 elide: Text.ElideMiddle
+                Layout.fillWidth: true
+            }
+            Text {
+                visible: backend.streaming
+                text: (backend.transport === "usb" ? "USB" : "Wi-Fi")
+                      + " · " + backend.videoWidth + "×" + backend.videoHeight
+                      + " · " + backend.fps.toFixed(0) + " fps"
+                color: Theme.muted
+                font.pixelSize: 10
+                font.family: Theme.fontFamily
+                wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
 
@@ -154,7 +170,7 @@ ColumnLayout {
             delegate: Rectangle {
                 required property var modelData
                 Layout.fillWidth: true
-                implicitHeight: 34
+                implicitHeight: devicePage.buttonHeight
                 radius: 9
                 color: backend.mode === modelData.id ? Theme.accentSoft : Theme.surfaceAlt
                 border.color: backend.mode === modelData.id ? Theme.accent : Theme.border
@@ -179,7 +195,7 @@ ColumnLayout {
     // ---- Primary action --------------------------------------------
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: 42
+        implicitHeight: devicePage.bigButtonHeight
         radius: 10
         color: ma.pressed ? "#3AA9E0" : Theme.accent
         opacity: backend.busy ? 0.6 : 1.0
@@ -216,7 +232,7 @@ ColumnLayout {
     ComboBox {
         id: profileBox
         Layout.fillWidth: true
-        implicitHeight: 38
+        implicitHeight: devicePage.fieldHeight
         model: backend.profiles
         textRole: "name"
         valueRole: "id"
@@ -293,7 +309,7 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: 36
+        implicitHeight: devicePage.buttonHeight
         radius: 9
         color: wma.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
         border.color: Theme.border

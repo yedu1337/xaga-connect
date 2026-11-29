@@ -8,6 +8,9 @@ Flickable {
     id: tools
 
     property string lastClipboard: ""
+    property bool compact: false
+    property int buttonHeight: compact ? 24 : 30
+    property int smallButtonHeight: compact ? 22 : 26
 
     contentWidth: width
     contentHeight: content.implicitHeight
@@ -22,7 +25,7 @@ Flickable {
     ColumnLayout {
         id: content
         width: tools.width
-        spacing: 10
+        spacing: tools.compact ? 7 : 10
 
         // ---- Clipboard ---------------------------------------------
         Text {
@@ -40,7 +43,7 @@ Flickable {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 36
+                implicitHeight: tools.buttonHeight
                 radius: 9
                 color: sh.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
                 border.color: Theme.border
@@ -63,7 +66,7 @@ Flickable {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 36
+                implicitHeight: tools.buttonHeight
                 radius: 9
                 color: ph.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
                 border.color: Theme.border
@@ -112,7 +115,7 @@ Flickable {
 
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 32
+            implicitHeight: tools.smallButtonHeight
             radius: 8
             visible: tools.lastClipboard.length > 0
             color: cp.containsMouse ? Theme.surfaceHover : "transparent"
@@ -176,7 +179,7 @@ Flickable {
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    implicitHeight: 38
+                    implicitHeight: tools.buttonHeight
                     radius: 9
                     color: mb.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
                     border.color: Theme.border
@@ -335,8 +338,8 @@ Flickable {
                     Item { Layout.fillWidth: true }
                     Rectangle {
                         visible: backend.transferStatus === "transferring"
-                        implicitWidth: 50
-                        implicitHeight: 22
+                        implicitWidth: 46
+                        implicitHeight: tools.smallButtonHeight
                         radius: 6
                         color: cancelMa.containsMouse ? Theme.surfaceHover : "transparent"
                         border.color: Theme.border
@@ -362,7 +365,7 @@ Flickable {
 
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 36
+            implicitHeight: tools.buttonHeight
             radius: 9
             color: sf.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
             border.color: Theme.border
@@ -385,7 +388,7 @@ Flickable {
 
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 36
+            implicitHeight: tools.buttonHeight
             radius: 9
             color: ss.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt
             border.color: Theme.border
@@ -448,7 +451,7 @@ Flickable {
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    implicitHeight: 34
+                    implicitHeight: tools.buttonHeight
                     radius: 9
                     color: backend.audioMode === modelData.id ? Theme.accentSoft : Theme.surfaceAlt
                     border.color: backend.audioMode === modelData.id ? Theme.accent : Theme.border
@@ -477,6 +480,86 @@ Flickable {
                   : "Audio plays through the phone's speaker."
             color: Theme.muted
             font.pixelSize: 11
+            wrapMode: Text.WordWrap
+            font.family: Theme.fontFamily
+        }
+
+        // ---- Screen control -----------------------------------------
+        Text {
+            Layout.topMargin: 6
+            text: "SCREEN CONTROL"
+            color: Theme.faint
+            font.pixelSize: 10
+            font.bold: true
+            font.letterSpacing: 1.2
+            font.family: Theme.fontFamily
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: tools.buttonHeight
+            radius: 9
+            enabled: backend.streaming
+            color: !enabled ? Theme.surfaceAlt
+                 : (phoneMa.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
+            border.color: Theme.border
+            border.width: 1
+
+            Text {
+                anchors.centerIn: parent
+                text: backend.screenOn
+                      ? "Turn phone screen off (laptop stays on)"
+                      : "Turn phone screen on"
+                color: parent.enabled ? Theme.text : Theme.faint
+                font.pixelSize: 11
+                font.family: Theme.fontFamily
+            }
+            MouseArea {
+                id: phoneMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: backend.setScreenOn(!backend.screenOn)
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: tools.buttonHeight
+            radius: 9
+            enabled: backend.streaming
+            color: !enabled ? Theme.surfaceAlt
+                 : (bothMa.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
+            border.color: Theme.border
+            border.width: 1
+
+            Text {
+                anchors.centerIn: parent
+                text: (!backend.screenOn && !backend.mirrorOn)
+                      ? "Turn phone + laptop display on"
+                      : "Turn phone + laptop display off"
+                color: parent.enabled ? Theme.text : Theme.faint
+                font.pixelSize: 11
+                font.family: Theme.fontFamily
+            }
+            MouseArea {
+                id: bothMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    const restore = !backend.screenOn && !backend.mirrorOn;
+                    backend.setScreenOn(restore);
+                    backend.setMirrorOn(restore);
+                }
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "Use the first button to keep working from the laptop; the second blanks both displays."
+            color: Theme.faint
+            font.pixelSize: 10
             wrapMode: Text.WordWrap
             font.family: Theme.fontFamily
         }
@@ -510,8 +593,8 @@ Flickable {
             }
 
             Rectangle {
-                implicitWidth: 66
-                implicitHeight: 28
+                implicitWidth: 62
+                implicitHeight: tools.smallButtonHeight
                 radius: 8
                 color: rf.containsMouse ? Theme.surfaceHover : "transparent"
                 border.color: Theme.border

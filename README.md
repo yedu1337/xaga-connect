@@ -3,14 +3,15 @@
 A local-first Linux ↔ Android companion. It mirrors the phone screen into a
 native Qt window over USB or Wi-Fi, forwards keyboard and mouse input, and adds
 the everyday conveniences people expect from KDE Connect — clipboard, media
-keys, battery state, file transfer, screenshots — without a cloud account, a
-bundled Android app, or root.
+keys, battery state, file transfer, screenshots, phone audio — without a cloud
+account, a bundled Android app, or root.
 
 ```
 ┌──────────────────────────── Linux (Qt 6) ───────────────────────────┐
 │  QML UI  ──  ConnectionManager  ──  VideoStream (libavcodec)         │
 │                    │                    ▲                            │
 │                    │ control socket     │ video socket               │
+│                    │                    │ audio socket (raw PCM)     │
 └────────────────────┼────────────────────┼────────────────────────────┘
                      │  adb forward       │
                 ┌────▼────────────────────▼────┐
@@ -23,21 +24,23 @@ bundled Android app, or root.
 
 Tested on the development device (Redmi K50i 5G, Android 17 / SDK 37, ARM64,
 unrooted shell context) over USB on Omarchy (Arch-based, Wayland/Hyprland).
+See [TESTING.md](TESTING.md) for the observed evidence and untested cases.
 
 | Feature | State |
 | --- | --- |
-| USB screen mirroring (H.264, 60 fps) | ✅ tested |
+| USB screen mirroring (H.264) | ✅ tested; 90 fps profile verified live |
 | Keyboard / mouse / touch / scroll injection | ✅ tested |
+| Phone navigation / power / volume keys | ✅ tested |
 | Auto-connect on plug-in, USB ↔ Wi-Fi switching | ✅ tested (USB path) |
 | Wireless ADB (`adb tcpip`) | ⚠️ implemented, **NOT TESTED** — requires `adb tcpip 5555` |
 | Battery / temperature / charging status | ✅ tested |
 | Screenshot to host file | ✅ tested |
-| Send file to `/sdcard/Download` | ✅ tested |
+| Send file to `/sdcard/Download` | ✅ tested, including multi-file and cancellation |
 | Media play/pause/next/prev keys | ✅ tested (dispatched to the media session) |
-| Host → phone clipboard | ✅ tested |
+| Host → phone clipboard | ✅ tested (server confirms `Device clipboard set`) |
 | Phone → host clipboard | ⚠️ blocked by Android on this ROM (shell clipboard reads) |
 | Absolute volume control | ⚠️ blocked by ROM audio hardening (see below) |
-| Audio forwarding | ❌ not implemented |
+| Phone audio → laptop speakers | ✅ tested objectively; subjective latency not confirmed by the assistant |
 | Notifications, SMS, remote input | ❌ not implemented |
 | Fedora / KDE packaging | ❌ not tested |
 
@@ -47,8 +50,12 @@ unrooted shell context) over USB on Omarchy (Arch-based, Wayland/Hyprland).
   libavcodec and painted by a `QQuickItem`; no SDL window, no external player.
 - **Input that feels local.** Keyboard, mouse hover/clicks, touch, scroll and
   the Android navigation keys are serialized straight onto the control socket.
-- **Quality profiles.** Balanced, high quality, low latency and battery presets
-  that map to real encoder parameters.
+- **Nothing over the phone image.** Playback controls live in the blank gutters
+  beside the mirror; the side panel can be compacted, hidden, and restored
+  without covering the video.
+- **Quality profiles.** Balanced, high, low latency, Smooth 90, High refresh
+  120 and Battery presets that map to real encoder parameters. Changing the
+  profile restarts the session because these are server startup arguments.
 - **Device awareness.** `adb track-devices` keeps the UI in sync and switches
   transport automatically when the cable is pulled or plugged.
 - **KDE-Connect-style tools.** Clipboard send/pull, media transport, volume,
@@ -81,11 +88,14 @@ Dependencies per distribution and udev setup are in
 1. `ConnectionManager` watches `adb track-devices`.
 2. `ScrcpyServer` pushes the stock server jar to `/data/local/tmp`, opens an
    `adb forward` tunnel, and launches `app_process com.genymobile.scrcpy.Server`.
-3. The server accepts two sockets (video, control) and writes a 64-byte device
-   name followed by a 4-byte codec id.
+3. The server accepts a video socket, a control socket and (when enabled) an
+   audio socket, then writes a 64-byte device name followed by codec ids.
 4. `VideoStream` demuxes 12-byte packet headers, decodes with libavcodec, and
    converts to BGRA for the scene graph.
 5. `ControlChannel` serializes input messages and reads clipboard messages back.
+6. `AudioStream` strips scrcpy's 12-byte audio headers and feeds raw PCM to
+   `QAudioSink`. Phone/Laptop switches only mute/unmute local playback; the
+   capture socket stays open for the whole session.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the protocol details.
 
@@ -113,40 +123,55 @@ easily — for features that the ADB channel already exposes. The useful subset
 is implemented natively; see [RESEARCH.md](RESEARCH.md) for the evaluation and
 [ROADMAP.md](ROADMAP.md) for the optional KDE Connect protocol bridge.
 
-## Phone Screen Toggle
+## Screen and phone controls
 
-Xaga Connect can turn the physical Android phone display **OFF** while continuing
-to mirror and control the phone through the laptop.
+No floating overlay covers the mirrored phone screen.
 
-- Click the **◐** button in the video toolbar, or press **Ctrl+Shift+S**.
-- The phone's physical display turns off; mirroring and all controls continue.
-- Click again (or press the shortcut) to turn the display back on.
-- The display state resets to ON when a new session starts.
-- Uses scrcpy's `SET_DISPLAY_POWER` message — no root required.
-- Some ROMs may restrict this; the UI reverts and shows an error if it fails.
+- Small buttons sit in the blank gutters beside the mirror: Back, Home,
+  Recents, Power on the left; Volume down, Volume up, phone-screen toggle and
+  both-display toggle on the right. They are only drawn when the gutter is wide
+  enough.
+- **◐** turns the physical phone display off while the laptop mirror keeps
+  running. Press again to wake the phone. **Ctrl+Shift+S** does the same while
+  the video has focus.
+- **◑** blanks both the phone display and the laptop mirror while the USB link
+  and audio stay active. Restore from **Tools → SCREEN CONTROL** (the gutter
+  buttons are hidden while the laptop mirror is off).
+- The sidebar header has a shrink/expand button (`«` / `»`), a hide-panel
+  button, and a phone-controls visibility button. **Ctrl+Shift+D** toggles the
+  whole side panel; **Ctrl+Shift+C** toggles the gutter buttons. These choices
+  are persisted locally.
+- The mirror is reset to visible and the phone screen to ON when a new session
+  starts or the app exits cleanly; periodic status polls also resync the toggle
+  if the phone sleeps or wakes by itself.
+- Display switching uses scrcpy's `SET_DISPLAY_POWER` plus absolute
+  WAKEUP/SLEEP key injection because the test ROM acknowledges the message
+  without changing PowerManager state.
 
-## Audio Routing
+## Audio routing
 
-Xaga Connect can forward phone audio to your laptop speakers.
+Xaga Connect forwards phone playback audio to the laptop speakers.
 
 ### Modes
 
-- **Phone** (default): Audio plays through the phone's speaker.
-- **Laptop**: Phone audio is forwarded to your laptop's audio output.
+- **Phone** (default): audio plays through the phone's speaker.
+- **Laptop**: phone audio is forwarded to the laptop's audio output.
 
 ### Usage
 
 1. Open the **Tools** tab.
 2. Under **AUDIO OUTPUT**, select **Laptop** or **Phone**.
-3. The session will briefly reconnect with the new audio setting.
+3. No reconnect is needed — the PCM socket stays open and local playback is
+   muted or unmuted in place.
 
 ### Notes
 
-- Uses scrcpy's audio forwarding with raw PCM (48kHz, stereo).
-- Audio is decoded using FFmpeg and played through Qt Multimedia (QAudioSink).
-- Switching audio modes requires a session restart (brief interruption).
-- The physical screen state and audio destination are independent controls.
-- If audio forwarding fails, the UI reverts to Phone mode.
+- Uses scrcpy audio with `audio=true audio_codec=raw audio_source=playback
+  audio_dup=true` (48 kHz stereo PCM).
+- Playback uses Qt Multimedia's `QAudioSink` in callback mode with an 8192-byte
+  buffer. No call audio, microphone, or clipboard content is logged.
+- The physical screen state, laptop mirror, and audio destination are
+  independent controls.
 
 ## License
 

@@ -5,13 +5,39 @@
 #include <QQuickWindow>
 #include <QDebug>
 #include <QSettings>
+#include <QSocketNotifier>
+
+#include <csignal>
+#include <unistd.h>
 
 #include "core/connectionmanager.h"
 #include "ui/videoitem.h"
 
+namespace {
+int quitPipe[2] = { -1, -1 };
+
+void signalHandler(int)
+{
+    const char byte = 'q';
+    if (quitPipe[1] >= 0)
+        ::write(quitPipe[1], &byte, 1);
+}
+} // namespace
+
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
+
+    // Route SIGINT/SIGTERM through the event loop so Qt runs its normal
+    // shutdown path (session teardown, screen restore, settings save).
+    if (::pipe(quitPipe) == 0) {
+        std::signal(SIGINT, signalHandler);
+        std::signal(SIGTERM, signalHandler);
+        auto *notifier = new QSocketNotifier(quitPipe[0], QSocketNotifier::Read, &app);
+        QObject::connect(notifier, &QSocketNotifier::activated, &app, [&app] {
+            app.quit();
+        });
+    }
     QGuiApplication::setApplicationName(QStringLiteral("Xaga Connect"));
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Xaga Connect"));
     QGuiApplication::setApplicationVersion(QStringLiteral("0.1.0"));

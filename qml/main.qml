@@ -16,21 +16,32 @@ ApplicationWindow {
 
     property bool videoOnly: false
 
+    Shortcut {
+        sequence: "Ctrl+Shift+D"
+        onActivated: root.videoOnly = !root.videoOnly
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Shift+C"
+        onActivated: backend.setSideControlsVisible(!backend.sideControlsVisible)
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
         Sidebar {
-            Layout.preferredWidth: root.videoOnly ? 0 : 330
+            Layout.preferredWidth: root.videoOnly ? 0 : (backend.sidebarCompact ? 248 : 330)
             Layout.fillHeight: true
             visible: !root.videoOnly
+            compact: backend.sidebarCompact
+            onToggleCompact: backend.setSidebarCompact(!backend.sidebarCompact)
+            onToggleVideoOnly: root.videoOnly = !root.videoOnly
         }
 
         VideoStage {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            videoOnly: root.videoOnly
-            onToggleVideoOnly: root.videoOnly = !root.videoOnly
         }
     }
 }

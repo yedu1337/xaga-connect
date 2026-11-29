@@ -31,7 +31,7 @@ PASS: clipboard framing (chunked 10 KiB + ack + second message)
 
 The test uses a Unix socketpair and covers: a 10 KiB clipboard payload split
 into 1000-byte writes, an ACK frame interleaved before it, and a second message
-on the same connection.
+on the same connection. Rerun after the latest audio/UI work: exit status 0.
 
 ### Build
 
@@ -40,7 +40,7 @@ mkdir -p build && cd build
 qmake6 ../xaga-connect.pro && make -j8
 ```
 
-Builds with `-Wall -Wextra` and no warnings from project sources.
+Builds with `-Wall -Wextra`; the latest rebuild produced no project warnings.
 
 ### AddressSanitizer
 
@@ -53,7 +53,7 @@ make -j8
 ASAN_OPTIONS=detect_leaks=0 ./xaga-connect
 ```
 
-Run for 20 s while streaming. No AddressSanitizer report after the swscale
+Ran for 20 s while streaming. No AddressSanitizer report after the swscale
 buffer fix. Before the fix, the process aborted with
 `malloc(): corrupted top size` / `corrupted size vs. prev_size`, traced to
 `sws_scale` writing past a packed `QImage` buffer.
@@ -62,25 +62,37 @@ buffer fix. Before the fix, the process aborted with
 
 | Check | Command / action | Result |
 | --- | --- | --- |
-| ADB device visible | `adb devices -l` | `device` |
-| Server deploy | app start | jar pushed, `[server-out] Device: [Xiaomi] Redmi …` |
+| ADB device visible | `adb devices -l` | `device`, `EMCQTWFUIBVOIJOF`, authorized |
+| Server deploy | app start | stock scrcpy 5.0.1 jar pushed; `[server-out] Device: [Xiaomi] Redmi …` |
 | Handshake | app start | state → `streaming`, codec `h264` |
 | Video | app window | live mirror, `[decode] first frame 696 x 1600` |
-| Frame rate | overlay | 50–60 fps on a static screen, ~56 fps sustained |
+| Frame rate | Device tab status / server args | Smooth 90 persisted; `max_fps=90 max_size=1600 video_bit_rate=12000000`, ~90 fps observed |
 | Keyboard | type in a phone text field | text appears |
 | Mouse | click, drag, scroll | taps, swipes, scroll work |
-| Nav keys | toolbar Back/Home/Recents | work |
-| Power / screen off | toolbar ◐ | display power toggles |
+| Nav keys | gutter buttons Back/Home/Recents | work on the unlocked phone |
+| Power / volume keys | gutter ⏻ / − / + | `mWakefulness=Asleep ↔ Awake`; media stream level changes while audio is active |
+| Phone screen only (◐) | right gutter button | `[screen] setScreenOn false from true`, `Device display turned off`, phone `Asleep/OFF`; laptop mirror stays visible; restore → `Awake/ON` |
+| Blank both displays (◑) | right gutter button | phone `Asleep/OFF`, laptop shows `Laptop display off · USB link and audio remain active`; restore from Tools → SCREEN CONTROL → phone `Awake/ON`, mirror returns |
+| Phone controls layout | live window | compact buttons in the side gutters, biased toward the lower half; no overlay on the mirror |
+| Hide phone controls | sidebar visibility button | config `ui/sideControlsVisible` changed `true ↔ false`; gutter button pixels became plain background and returned; no QML errors |
+| Compact / hide side panel | sidebar header buttons | config `ui/sidebarCompact=true`; panel shrinks and can be hidden; keyboard shortcuts implemented but not separately driven |
+| Ctrl+Shift+S | focused video | toggles phone screen like ◐ |
+| Physical screen-state sync | sleep the phone externally, wait for status poll | `[screen] synced from device to false`; next ◐ tap logs `setScreenOn true from false` and wakes the phone instead of toggling off again |
 | Auto-connect | replug USB | reconnects without pressing Connect |
-| Battery | Tools → Status | `56% · 37.0°C · charging`, matches `dumpsys battery` |
-| Screenshot | Tools → Save screenshot | 1080×2460 PNG written, 103 KB |
+| Battery | Tools → Status | matches `dumpsys battery` |
+| Screenshot | Tools → Save screenshot | PNG written to the chosen host path |
 | File push | Tools → Send file | file present in `/sdcard/Download`, contents match |
+| Multi-file drop | drag two files onto mirror | both `alpha.txt` and `beta.txt` arrived in `/sdcard/Download` |
+| Cancel transfer | 8 GiB random file, Cancel at 0% | partial file was 30,343,165 bytes; after Cancel the transfer row cleared and `/sdcard/Download/cancel8.bin` no longer exists |
 | Media key | Tools → Play / Pause | `MediaSessionService` dispatched to the active session |
-| Clipboard host → phone | Tools → Send host clipboard | server logs `Device clipboard set` |
+| Clipboard host → phone | Tools → Send host clipboard with synthetic token | server logs `Device clipboard set` |
 | Clipboard phone → host | Tools → Pull from phone | no message; platform restriction (see below) |
-| Volume | slider | phone refuses the change; UI reports it |
+| Absolute volume | slider / `cmd media_session volume --set` | phone refuses the change; UI reports it |
+| Audio path | monitor of default sink while playing a 440 Hz phone tone | `peak=10000 rms=7021.2 zero=1.55% clipped=0.00% dominant Hz 440`, `sinks=1` |
+| Audio Phone/Laptop toggles | three cycles, monitor capture | RMS `0.0 → 6959.2 → 0.0 → 6959.4 → 0.0 → 6959.1`; no reconnect or `audio_start` repeat |
+| Audio subjective latency | human listening | **NOT TESTED** — only objective capture evidence is available |
+| Live profile switch while streaming | change selector mid-session | **PARTIAL** — one attempt logged `Control channel closed by device`; manual restart recovered; clean live switch not re-verified |
 | Wireless | — | **NOT TESTED — REQUIRES PHYSICAL DEVICE / NETWORK CHANGE** |
-| Audio | — | **NOT TESTED — NOT IMPLEMENTED** |
 | Fedora build | — | **NOT TESTED** |
 | Flatpak / packaging | — | **NOT TESTED** |
 
@@ -102,7 +114,7 @@ ignored for com.android.server.media (2000), level: partial usage: 0
 ```
 
 `cmd media_session volume --set N` is accepted but has no effect. Injecting
-`KEYCODE_VOLUME_DOWN` is also skipped when nothing is playing:
+`KEYCODE_VOLUME_DOWN` is skipped when nothing is playing:
 
 ```
 MediaSessionService: Nothing is playing on the music stream. Skipping volume event
@@ -112,12 +124,22 @@ The app injects volume key events (the same path as the hardware buttons) and
 then verifies the result. If the level did not change it sets `volumeLocked`,
 restores the real value, and shows a warning. No bypass is attempted.
 
+### Audio latency
+
+The 8192-byte callback buffer removed the startup popping heard with smaller
+buffers and the objective tone remains clean. The assistant cannot hear the
+speakers, so any final judgement about perceived delay is explicitly
+**NOT TESTED**.
+
 ## Regression checklist before a release
 
 1. `make` in `build/` and `tests/`.
 2. `./controlchannel_test` passes.
-3. USB session: video, keyboard, mouse, nav keys.
+3. USB session: video, keyboard, mouse, nav/volume/power keys.
 4. Replug the cable while streaming: session recovers.
-5. Screenshot and file push to a clean phone.
-6. Quit the app: no `adb` server process, no stale `adb forward` entries
+5. Screenshot, multi-file push, and cancel a large push to a clean phone.
+6. Host clipboard send with a synthetic token; note phone clipboard restriction.
+7. Verify ◐ keeps the laptop mirror on and ◑ restores both displays.
+8. Verify compact panel, hidden panel, and hidden gutter controls persist.
+9. Quit the app: no `adb server` process, no stale `adb forward` entries
    (`adb forward --list`), phone screen still on.

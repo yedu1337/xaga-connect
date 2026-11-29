@@ -32,6 +32,8 @@ ConnectionManager::ConnectionManager(QObject *parent)
     m_params.maxSize = persisted.maxSize;
     m_params.maxFps = persisted.maxFps;
     m_params.bitRate = persisted.bitRate;
+    m_sidebarCompact = settings.value(QStringLiteral("ui/sidebarCompact"), false).toBool();
+    m_sideControlsVisible = settings.value(QStringLiteral("ui/sideControlsVisible"), true).toBool();
 
     connect(&m_video, &VideoStream::frameReady, this, &ConnectionManager::frameReady);
     connect(&m_video, &VideoStream::videoSizeChanged, this, [this](int w, int h) {
@@ -343,6 +345,7 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
         return;
 
     m_video.stop();
+    m_audio.stop();
     m_control.close();
     m_server.stop();
 
@@ -352,8 +355,14 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
     m_deviceName = m_deviceModel;
     emit deviceChanged();
 
-    m_params.audio = (m_audioMode == QLatin1String("laptop"));
-    m_params.audioSource = (m_audioMode == QLatin1String("laptop")) ? QStringLiteral("output") : QStringLiteral("playback");
+    // Keep audio capture alive for the whole connection. Switching modes now
+    // only mutes/unmutes the PCM locally; restarting the scrcpy server used to
+    // tear down Android's capture session and mute existing media players.
+    m_params.audio = true;
+    // "playback" + audio_dup keeps the app playing on the phone while we also
+    // receive a copy for the laptop. "output" would silence the phone speaker.
+    m_params.audioSource = QStringLiteral("playback");
+    m_params.audioDup = true;
 
     setState(QStringLiteral("connecting"));
     m_connectingSince.start();
@@ -375,12 +384,10 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
         m_control.setFd(controlFd);
         m_video.start(videoFd, m_server.codecId());
 
-        // Start audio if laptop mode
-        if (m_audioMode == QLatin1String("laptop")) {
-            const int audioFd = m_server.takeAudioFd();
-            if (audioFd >= 0) {
-                m_audio.start(audioFd);
-            }
+        // Audio is always captured; AudioStream decides whether to play it.
+        const int audioFd = m_server.takeAudioFd();
+        if (audioFd >= 0) {
+            m_audio.start(audioFd, m_audioMode == QLatin1String("laptop"));
         }
 
         setTransport(isUsb ? QStringLiteral("usb") : QStringLiteral("wireless"));
@@ -413,6 +420,15 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
 
 void ConnectionManager::stopSession(const QString &reason)
 {
+    // If this app turned the phone display off, restore it before the control
+    // socket goes away. scrcpy's own CleanUp uses SurfaceControl, which hardened
+    // ROMs may ignore (verified on Android 17 / Infinity-X), leaving the phone
+    // dark after a normal disconnect or app exit.
+    if (m_control.isOpen() && !m_screenOn) {
+        m_control.injectKey(224, true, 0);   // KEYCODE_WAKEUP
+        m_control.injectKey(224, false, 0);
+    }
+
     m_statusTimer.stop();
     m_volumeStepTimer.stop();
     m_volumeVerifyTimer.stop();
@@ -434,8 +450,10 @@ void ConnectionManager::stopSession(const QString &reason)
     m_volume = -1;
     m_volumeLocked = false;
     m_screenOn = true;
+    m_mirrorOn = true;
     emit deviceStatusChanged();
     emit screenOnChanged();
+    emit mirrorOnChanged();
     emit volumeChanged();
 
     setTransport(QStringLiteral("none"));
@@ -463,6 +481,24 @@ void ConnectionManager::setTransport(const QString &transport)
         return;
     m_transport = transport;
     emit transportChanged();
+}
+
+void ConnectionManager::setSidebarCompact(bool compact)
+{
+    if (m_sidebarCompact == compact)
+        return;
+    m_sidebarCompact = compact;
+    emit sidebarCompactChanged();
+    QSettings().setValue(QStringLiteral("ui/sidebarCompact"), m_sidebarCompact);
+}
+
+void ConnectionManager::setSideControlsVisible(bool visible)
+{
+    if (m_sideControlsVisible == visible)
+        return;
+    m_sideControlsVisible = visible;
+    emit sideControlsVisibleChanged();
+    QSettings().setValue(QStringLiteral("ui/sideControlsVisible"), m_sideControlsVisible);
 }
 
 void ConnectionManager::setMode(const QString &mode)
@@ -493,6 +529,15 @@ void ConnectionManager::setProfile(const QString &profile)
     emit profileChanged();
     emit settingsChanged();
     QSettings().setValue(QStringLiteral("connection/profile"), m_profile);
+
+    // The selected profile is passed to the scrcpy server at startup, so an
+    // active session must be recreated for the new size/fps/bitrate to apply.
+    if (m_state == QLatin1String("streaming")) {
+        const QString serial = m_serial;
+        const bool isUsb = (m_transport == QLatin1String("usb"));
+        m_userDisconnected = false;
+        startSession(serial, isUsb);
+    }
 }
 
 void ConnectionManager::setCustomSettings(int maxSize, int maxFps, int bitRate)
@@ -720,13 +765,9 @@ void ConnectionManager::setAudioMode(const QString &mode)
     m_audioMode = mode;
     emit audioModeChanged();
 
-    // Restart session with new audio settings
-    if (m_state == QLatin1String("streaming")) {
-        const QString serial = m_serial;
-        const bool isUsb = (m_transport == QLatin1String("usb"));
-        m_userDisconnected = false;
-        startSession(serial, isUsb);
-    }
+    // No session restart: the PCM socket stays open and AudioStream just
+    // mutes or unmutes the laptop output.
+    m_audio.setPlaybackEnabled(mode == QLatin1String("laptop"));
 }
 
 void ConnectionManager::setScreenOn(bool on)
@@ -738,9 +779,20 @@ void ConnectionManager::setScreenOn(bool on)
     if (m_screenOn == on)
         return;
 
+    qInfo() << "[screen] setScreenOn" << on << "from" << m_screenOn;
     m_screenOn = on;
     emit screenOnChanged();
+
+    // scrcpy's SET_DISPLAY_POWER is the canonical way to switch the panel, but
+    // hardened ROMs (verified on Android 17 / Infinity-X) accept the message
+    // and log success without changing PowerManager wakefulness. Inject the
+    // absolute WAKEUP/SLEEP keycodes as well: they are handled by the system
+    // regardless of the current focus and do not toggle blindly like POWER.
     m_control.setDisplayPower(on);
+    const int powerKey = on ? 224 : 223;   // KEYCODE_WAKEUP / KEYCODE_SLEEP
+    m_control.injectKey(powerKey, true, 0);
+    m_control.injectKey(powerKey, false, 0);
+
     setLastAction(on ? QStringLiteral("Phone screen turned ON")
                      : QStringLiteral("Phone screen turned OFF"));
 }
@@ -748,6 +800,16 @@ void ConnectionManager::setScreenOn(bool on)
 void ConnectionManager::setDisplayPower(bool on)
 {
     setScreenOn(on);
+}
+
+void ConnectionManager::setMirrorOn(bool on)
+{
+    if (m_mirrorOn == on)
+        return;
+    m_mirrorOn = on;
+    emit mirrorOnChanged();
+    setLastAction(on ? QStringLiteral("Laptop mirror shown")
+                     : QStringLiteral("Laptop mirror hidden"));
 }
 
 void ConnectionManager::setClipboardSyncEnabled(bool enabled)
@@ -844,6 +906,27 @@ void ConnectionManager::refreshDeviceStatus()
                   || text.contains(QStringLiteral("Wireless powered: true"));
         emit deviceStatusChanged();
     });
+
+    // The panel can sleep by itself (screen timeout) or be woken physically.
+    // Keep the in-app toggle aligned with the real display state so the next
+    // tap always does the obvious thing. mScreenState is reported by dumpsys
+    // display on this ROM (dumpsys power only exposes mWakefulness).
+    runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
+            QStringLiteral("dumpsys"), QStringLiteral("display")},
+           [this](bool ok, const QByteArray &out, const QString &) {
+        if (!ok)
+            return;
+        static const QRegularExpression re(QStringLiteral("mScreenState=(\\w+)"));
+        const auto m = re.match(QString::fromUtf8(out));
+        if (!m.hasMatch())
+            return;
+        const bool on = m.captured(1) == QLatin1String("ON");
+        if (m_screenOn == on)
+            return;
+        qInfo() << "[screen] synced from device to" << on;
+        m_screenOn = on;
+        emit screenOnChanged();
+    });
 }
 
 void ConnectionManager::refreshVolume()
@@ -920,6 +1003,9 @@ void ConnectionManager::copyToHostClipboard(const QString &text)
 
 void ConnectionManager::cancelTransfer()
 {
+    // Mark cancelled before killing so the finished/error handlers cannot
+    // overwrite the status or start the next queued file.
+    m_transferStatus = QStringLiteral("cancelled");
     if (m_transferProcess && m_transferProcess->state() != QProcess::NotRunning) {
         m_transferProcess->kill();
         m_transferProcess->waitForFinished(3000);
@@ -1022,6 +1108,8 @@ void ConnectionManager::sendFile(const QUrl &fileUrl)
 
     connect(m_transferProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, [this, name](int code, QProcess::ExitStatus status) {
+        if (m_transferStatus == QLatin1String("cancelled"))
+            return;
         if (status == QProcess::NormalExit && code == 0) {
             m_transferProgress = 100;
             m_transferBytes = m_transferTotal;
@@ -1035,13 +1123,18 @@ void ConnectionManager::sendFile(const QUrl &fileUrl)
         emit transferBytesChanged();
         emit transferStatusChanged();
 
-        m_transferProcess->deleteLater();
-        m_transferProcess = nullptr;
+        if (m_transferProcess) {
+            m_transferProcess->deleteLater();
+            m_transferProcess = nullptr;
+        }
 
         // Process next file in queue
         m_transferIndex++;
         if (m_transferIndex < m_transferQueue.size()) {
             QTimer::singleShot(100, this, [this]() {
+                if (m_transferIndex >= m_transferQueue.size() ||
+                        m_transferStatus == QLatin1String("cancelled"))
+                    return;
                 sendFile(QUrl::fromLocalFile(m_transferQueue.at(m_transferIndex)));
             });
         } else {
@@ -1052,7 +1145,8 @@ void ConnectionManager::sendFile(const QUrl &fileUrl)
 
     connect(m_transferProcess, &QProcess::errorOccurred, this,
             [this](QProcess::ProcessError error) {
-        if (error != QProcess::FailedToStart)
+        if (error != QProcess::FailedToStart ||
+                m_transferStatus == QLatin1String("cancelled"))
             return;
         m_transferStatus = QStringLiteral("failed");
         m_transferProgress = 0;

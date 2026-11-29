@@ -46,6 +46,10 @@ class ConnectionManager : public QObject
     Q_PROPERTY(bool wirelessAvailable READ wirelessAvailable NOTIFY devicesChanged)
     Q_PROPERTY(QStringList deviceList READ deviceList NOTIFY devicesChanged)
     Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged)
+    Q_PROPERTY(bool sidebarCompact READ sidebarCompact WRITE setSidebarCompact
+               NOTIFY sidebarCompactChanged)
+    Q_PROPERTY(bool sideControlsVisible READ sideControlsVisible WRITE setSideControlsVisible
+               NOTIFY sideControlsVisibleChanged)
 
     // Device status (battery) and audio state, polled over adb.
     Q_PROPERTY(int batteryLevel READ batteryLevel NOTIFY deviceStatusChanged)
@@ -55,6 +59,7 @@ class ConnectionManager : public QObject
     Q_PROPERTY(int volumeMax READ volumeMax NOTIFY volumeChanged)
     Q_PROPERTY(bool volumeLocked READ volumeLocked NOTIFY volumeChanged)
     Q_PROPERTY(bool screenOn READ screenOn WRITE setScreenOn NOTIFY screenOnChanged)
+    Q_PROPERTY(bool mirrorOn READ mirrorOn WRITE setMirrorOn NOTIFY mirrorOnChanged)
     Q_PROPERTY(QString audioMode READ audioMode WRITE setAudioMode NOTIFY audioModeChanged)
     Q_PROPERTY(bool clipboardSyncEnabled READ clipboardSyncEnabled WRITE setClipboardSyncEnabled NOTIFY clipboardSyncEnabledChanged)
     Q_PROPERTY(QString lastAction READ lastAction NOTIFY lastActionChanged)
@@ -89,6 +94,10 @@ public:
     bool usbAvailable() const { return m_usbAvailable; }
     bool wirelessAvailable() const { return m_wirelessAvailable; }
     QStringList deviceList() const { return m_deviceList; }
+    bool sidebarCompact() const { return m_sidebarCompact; }
+    Q_INVOKABLE void setSidebarCompact(bool compact);
+    bool sideControlsVisible() const { return m_sideControlsVisible; }
+    Q_INVOKABLE void setSideControlsVisible(bool visible);
     int batteryLevel() const { return m_batteryLevel; }
     int batteryTemperature() const { return m_batteryTemperature; }
     bool charging() const { return m_charging; }
@@ -96,7 +105,9 @@ public:
     int volumeMax() const { return m_volumeMax; }
     bool volumeLocked() const { return m_volumeLocked; }
     bool screenOn() const { return m_screenOn; }
-    void setScreenOn(bool on);
+    Q_INVOKABLE void setScreenOn(bool on);
+    bool mirrorOn() const { return m_mirrorOn; }
+    Q_INVOKABLE void setMirrorOn(bool on);
     QString audioMode() const { return m_audioMode; }
     void setAudioMode(const QString &mode);
     QString lastAction() const { return m_lastAction; }
@@ -107,13 +118,13 @@ public:
     qint64 transferBytes() const { return m_transferBytes; }
     qint64 transferTotal() const { return m_transferTotal; }
 
-    void cancelTransfer();
-    void sendFiles(const QVariantList &fileUrls);
+    Q_INVOKABLE void cancelTransfer();
+    Q_INVOKABLE void sendFiles(const QVariantList &fileUrls);
     bool clipboardSyncEnabled() const { return m_clipboardSyncEnabled; }
     void setClipboardSyncEnabled(bool enabled);
 
     void setMode(const QString &mode);
-    void setProfile(const QString &profile);
+    Q_INVOKABLE void setProfile(const QString &profile);
 
 public slots:
     void refresh();
@@ -156,12 +167,15 @@ signals:
     void fpsChanged();
     void videoSizeChanged();
     void devicesChanged();
+    void sidebarCompactChanged();
+    void sideControlsVisibleChanged();
     void frameReady(const QImage &image);
     void logMessage(const QString &message);
     void clipboardReceived(const QString &text);
     void deviceStatusChanged();
     void volumeChanged();
     void screenOnChanged();
+    void mirrorOnChanged();
     void audioModeChanged();
     void clipboardSyncEnabledChanged();
     void lastActionChanged();
@@ -208,6 +222,8 @@ private:
     bool m_wirelessAvailable = false;
     QStringList m_deviceList;
     bool m_userDisconnected = false;
+    bool m_sidebarCompact = false;
+    bool m_sideControlsVisible = true;
 
     int m_batteryLevel = -1;
     int m_batteryTemperature = -1;
@@ -218,6 +234,7 @@ private:
     int m_volumeStepsRemaining = 0;
     bool m_volumeStepUp = true;
     bool m_screenOn = true;
+    bool m_mirrorOn = true;
     QString m_audioMode = QStringLiteral("phone");
     QString m_lastAction;
     QString m_lastScreenshot;
