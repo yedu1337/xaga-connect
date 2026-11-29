@@ -92,6 +92,19 @@ sudo install -Dm644 packaging/xaga-connect.desktop \
 A desktop file is provided under `packaging/`. An Arch `PKGBUILD` and a Flatpak
 manifest are on the roadmap; neither is included yet.
 
+## 6. User-level launcher (recommended for development)
+
+Xaga Connect can be launched directly from the Omarchy application launcher
+without installing system-wide. See [LAUNCHER.md](LAUNCHER.md) for the full
+setup, including:
+
+- Creating `~/.local/share/applications/xaga-connect.desktop`
+- Installing the icon to `~/.local/share/icons/hicolor/256x256/apps/`
+- Validating with `desktop-file-validate`
+- Testing with `gtk-launch xaga-connect`
+
+The desktop entry uses the actual project path and does not require root.
+
 ## 6. Uninstall
 
 ```sh

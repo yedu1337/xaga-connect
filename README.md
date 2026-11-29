@@ -89,7 +89,16 @@ Dependencies per distribution and udev setup are in
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the protocol details.
 
-## Security
+## Launching from the Application Menu
+
+Xaga Connect is integrated into the Omarchy application launcher. Open the
+launcher, type "Xaga Connect", and select the entry. The application starts
+directly without opening a terminal.
+
+- Desktop entry: `~/.local/share/applications/xaga-connect.desktop`
+- Icon: `~/.local/share/icons/hicolor/256x256/apps/xaga-connect.png`
+
+See [LAUNCHER.md](LAUNCHER.md) for details on rebuilding and updating the launcher.
 
 Local-only, no telemetry, no cloud, no root. Wireless ADB is unencrypted on the
 LAN and is only enabled after an explicit confirmation. See
