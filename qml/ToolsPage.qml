@@ -535,7 +535,7 @@ Flickable {
 
             Text {
                 anchors.centerIn: parent
-                text: (!backend.screenOn && !backend.mirrorOn)
+                text: !backend.mirrorOn
                       ? "Turn phone + laptop display on"
                       : "Turn phone + laptop display off"
                 color: parent.enabled ? Theme.text : Theme.faint
@@ -548,7 +548,7 @@ Flickable {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    const restore = !backend.screenOn && !backend.mirrorOn;
+                    const restore = !backend.mirrorOn;
                     backend.setScreenOn(restore);
                     backend.setMirrorOn(restore);
                 }

@@ -101,7 +101,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: stage.sideGap
-        visible: backend.streaming && backend.mirrorOn && backend.sideControlsVisible
+        visible: backend.streaming && backend.sideControlsVisible
                  && stage.sideGap >= 48
 
         ColumnLayout {
@@ -111,6 +111,7 @@ Item {
             spacing: 6
 
             Rectangle {
+                visible: backend.mirrorOn
                 Layout.preferredWidth: stage.sideButtonWidth
                 Layout.preferredHeight: 28
                 radius: 8
@@ -138,6 +139,7 @@ Item {
             }
 
             Rectangle {
+                visible: backend.mirrorOn
                 Layout.preferredWidth: stage.sideButtonWidth
                 Layout.preferredHeight: 28
                 radius: 8
@@ -165,6 +167,7 @@ Item {
             }
 
             Rectangle {
+                visible: backend.mirrorOn
                 Layout.preferredWidth: stage.sideButtonWidth
                 Layout.preferredHeight: 28
                 radius: 8
@@ -195,17 +198,17 @@ Item {
                 Layout.preferredWidth: stage.sideButtonWidth
                 Layout.preferredHeight: 28
                 radius: 8
-                color: (!backend.screenOn && !backend.mirrorOn) ? Theme.accentSoft
+                color: !backend.mirrorOn ? Theme.accentSoft
                        : (bothHover.containsMouse ? Theme.surfaceHover : "#99101820")
                 border.color: Theme.border
                 ToolTip.visible: bothHover.containsMouse
-                ToolTip.text: (!backend.screenOn && !backend.mirrorOn)
+                ToolTip.text: !backend.mirrorOn
                               ? "Turn phone + laptop display on"
                               : "Turn phone + laptop display off"
                 Text {
                     anchors.centerIn: parent
                     text: "◑"
-                    color: (!backend.screenOn && !backend.mirrorOn) ? Theme.accent : Theme.text
+                    color: !backend.mirrorOn ? Theme.accent : Theme.text
                     font.pixelSize: 13
                     font.family: Theme.fontFamily
                 }
@@ -215,7 +218,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        const restore = !backend.screenOn && !backend.mirrorOn;
+                        const restore = !backend.mirrorOn;
                         backend.setScreenOn(restore);
                         backend.setMirrorOn(restore);
                     }
@@ -227,7 +230,7 @@ Item {
     Text {
         anchors.centerIn: parent
         visible: backend.streaming && !backend.mirrorOn
-        text: "Laptop display off\nUSB link and audio remain active"
+        text: "Laptop display off\nPress ◑ on the right to turn both displays on"
         horizontalAlignment: Text.AlignHCenter
         color: Theme.faint
         font.pixelSize: 12

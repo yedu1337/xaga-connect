@@ -135,8 +135,9 @@ No floating overlay covers the mirrored phone screen.
   running. Press again to wake the phone. **Ctrl+Shift+S** does the same while
   the video has focus.
 - **◑** blanks both the phone display and the laptop mirror while the USB link
-  and audio stay active. Restore from **Tools → SCREEN CONTROL** (the gutter
-  buttons are hidden while the laptop mirror is off).
+  and audio stay active. With the mirror off, only that same **◑** button stays
+  in the right gutter; press it again to turn both displays back on. Tools →
+  **SCREEN CONTROL** has the equivalent toggle.
 - The sidebar header has a shrink/expand button (`«` / `»`), a hide-panel
   button, and a phone-controls visibility button. **Ctrl+Shift+D** toggles the
   whole side panel; **Ctrl+Shift+C** toggles the gutter buttons. These choices

@@ -71,8 +71,8 @@ buffer fix. Before the fix, the process aborted with
 | Mouse | click, drag, scroll | taps, swipes, scroll work |
 | Nav keys | gutter buttons Back/Home/Recents | work on the unlocked phone |
 | Power / volume keys | gutter ⏻ / − / + | `mWakefulness=Asleep ↔ Awake`; media stream level changes while audio is active |
-| Phone screen only (◐) | right gutter button | `[screen] setScreenOn false from true`, `Device display turned off`, phone `Asleep/OFF`; laptop mirror stays visible; restore → `Awake/ON` |
-| Blank both displays (◑) | right gutter button | phone `Asleep/OFF`, laptop shows `Laptop display off · USB link and audio remain active`; restore from Tools → SCREEN CONTROL → phone `Awake/ON`, mirror returns |
+| Phone screen only (◐) | right gutter button | `[screen] setScreenOn false from true`, `Device display turned off`, phone `Asleep/OFF`; blank-screen text absent, so the laptop mirror stays visible; second tap → `Awake/ON` |
+| Blank both displays (◑) | right gutter button | phone `Asleep/OFF`, laptop shows `Laptop display off / Press ◑ on the right to turn both displays on`; only the ◑ button remains in the right gutter; pressing that same button restores phone `Awake/ON` and the mirror |
 | Phone controls layout | live window | compact buttons in the side gutters, biased toward the lower half; no overlay on the mirror |
 | Hide phone controls | sidebar visibility button | config `ui/sideControlsVisible` changed `true ↔ false`; gutter button pixels became plain background and returned; no QML errors |
 | Compact / hide side panel | sidebar header buttons | config `ui/sidebarCompact=true`; panel shrinks and can be hidden; keyboard shortcuts implemented but not separately driven |
