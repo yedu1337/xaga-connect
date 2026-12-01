@@ -1,6 +1,7 @@
 #include "connectionmanager.h"
 
 #include <QDebug>
+#include <QProcess>
 #include <QThread>
 #include <QVariantMap>
 #include <QRegularExpression>
@@ -421,13 +422,10 @@ void ConnectionManager::startSession(const QString &serial, bool isUsb)
 void ConnectionManager::stopSession(const QString &reason)
 {
     // If this app turned the phone display off, restore it before the control
-    // socket goes away. scrcpy's own CleanUp uses SurfaceControl, which hardened
-    // ROMs may ignore (verified on Android 17 / Infinity-X), leaving the phone
-    // dark after a normal disconnect or app exit.
-    if (m_control.isOpen() && !m_screenOn) {
-        m_control.injectKey(224, true, 0);   // KEYCODE_WAKEUP
-        m_control.injectKey(224, false, 0);
-    }
+    // socket goes away. Scrcpy's own cleanup also restores the display on
+    // exit, but this makes a normal disconnect immediate.
+    if (!m_screenOn && m_control.isOpen())
+        m_control.setDisplayPower(true);
 
     m_statusTimer.stop();
     m_volumeStepTimer.stop();
@@ -775,37 +773,23 @@ void ConnectionManager::setAudioMode(const QString &mode)
 
 void ConnectionManager::setScreenOn(bool on)
 {
-    if (m_serial.isEmpty()) {
+    if (m_serial.isEmpty() || !m_control.isOpen()) {
         setLastAction(QStringLiteral("Not connected"));
         return;
     }
 
     qInfo() << "[screen] setScreenOn" << on << "from" << m_screenOn;
+    if (m_screenOn == on)
+        return;
     m_screenOn = on;
     emit screenOnChanged();
 
-    // Keep the stock scrcpy message for ROMs that honour it. On the test ROM
-    // it only logs success, so also use the display manager's own power-off:
-    // that switches the physical panel while the scrcpy virtual display keeps
-    // rendering, which is exactly "phone off, laptop stays on".
+    // Use scrcpy's own display-power control. It changes the panel power mode
+    // without asking PowerManager to sleep, so the mirror and the control
+    // channel (touch + keyboard) keep working with the phone panel completely
+    // off. Do not use `cmd display power-off` here: that puts Android to sleep
+    // and input stops reaching the device.
     m_control.setDisplayPower(on);
-
-    if (on) {
-        // A panel power-reset only takes effect once PowerManager is awake.
-        runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
-                QStringLiteral("input"), QStringLiteral("keyevent"), QStringLiteral("224")},
-               [this](bool, const QByteArray &, const QString &) {
-            runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
-                    QStringLiteral("cmd"), QStringLiteral("display"),
-                    QStringLiteral("power-reset"), QStringLiteral("0")},
-                 [](bool, const QByteArray &, const QString &) {});
-        });
-    } else {
-        runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
-                QStringLiteral("cmd"), QStringLiteral("display"),
-                QStringLiteral("power-off"), QStringLiteral("0")},
-               [](bool, const QByteArray &, const QString &) {});
-    }
 
     setLastAction(on ? QStringLiteral("Phone screen turned ON")
                      : QStringLiteral("Phone screen turned OFF"));
@@ -954,28 +938,6 @@ void ConnectionManager::refreshDeviceStatus()
                   || text.contains(QStringLiteral("USB powered: true"))
                   || text.contains(QStringLiteral("Wireless powered: true"));
         emit deviceStatusChanged();
-    });
-
-    // The panel can sleep by itself, be woken physically, or be powered down
-    // with `cmd display power-off` while Android stays awake. The Built-in
-    // Screen device state reflects the physical panel in all three cases;
-    // mScreenState only reflects PowerManager and misses the panel-only path.
-    runAdb({QStringLiteral("-s"), m_serial, QStringLiteral("shell"),
-            QStringLiteral("dumpsys"), QStringLiteral("display")},
-           [this](bool ok, const QByteArray &out, const QString &) {
-        if (!ok)
-            return;
-        static const QRegularExpression re(
-            QStringLiteral("DisplayDeviceInfo\\{\"Built-in Screen\".*state (ON|OFF)"));
-        const auto m = re.match(QString::fromUtf8(out));
-        if (!m.hasMatch())
-            return;
-        const bool on = m.captured(1) == QLatin1String("ON");
-        if (m_screenOn == on)
-            return;
-        qInfo() << "[screen] synced from device to" << on;
-        m_screenOn = on;
-        emit screenOnChanged();
     });
 }
 

@@ -98,16 +98,22 @@ A crash in `QSGSoftwareRenderableNode` means the software renderer was forced
 
 ## Phone screen toggle does not work
 
-The toggle sends scrcpy's `SET_DISPLAY_POWER` first, then uses ADB's
-`cmd display power-off 0` / `input keyevent 224` + `cmd display power-reset 0`
-on ROMs that acknowledge the scrcpy message without changing the physical
-panel. This was verified on the Android 17 / Infinity-X test device; it needs no
+The toggle uses scrcpy's `SET_DISPLAY_POWER` control message. It changes the
+physical panel power mode while keeping Android awake, so the mirror and the
+control channel (touch and keyboard) remain usable with the panel completely
+off. This was verified on the Android 17 / Infinity-X test device; it needs no
 root access or system changes.
 
-- Check the physical panel, not just PowerManager:
-  `adb shell dumpsys display | grep -A1 'Built-in Screen'`.
-- If your ROM has no `cmd display` subcommand, only scrcpy's own message runs;
-  that path is ROM-dependent.
+- Check the real panel power, not just `dumpsys display` (its logical state can
+  remain ON):
+  `adb shell dumpsys SurfaceFlinger | grep -E 'powerMode='`.
+  The HWC display should read `Off` while the scrcpy virtual display reads `On`.
+- Do not enable scrcpy's `stay_awake` (`-w`, server `stay_awake=true`) on this
+  path. It sets `stay_on_while_plugged_in`; on the test ROM that left touch
+  events undelivered while the panel was off.
+- If the panel does not turn off at all, the ROM may ignore
+  `SurfaceControl.setDisplayPowerMode`; scrcpy's message is the supported path
+  and still needs no root.
 - **⧉ (pause casting)** is a local privacy switch, not a source-level stream
   stop. Stock scrcpy has no pause message, so incoming frames are discarded
   before decode. The phone itself stays awake and the ADB link stays open.

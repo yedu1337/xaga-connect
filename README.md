@@ -133,8 +133,8 @@ No floating overlay covers the mirrored phone screen.
   privacy pause, and both-display toggle on the right. They are only drawn when
   the gutter is wide enough, and their width follows the available gutter.
 - **◐** turns the physical phone panel off while the laptop mirror keeps
-  rendering. Press again to wake the phone. **Ctrl+Shift+S** does the same while
-  the video has focus.
+  rendering and touch/keyboard control stay active. Press again to wake the
+  phone. **Ctrl+Shift+S** does the same while the video has focus.
 - **⧉** pauses casting for privacy: decoding and painting stop, the mirror is
   replaced by a local notice, and the same button or Tools → **DISPLAY &
   PRIVACY** resumes it. The phone screen, ADB link, control channel, and audio
@@ -145,12 +145,13 @@ No floating overlay covers the mirrored phone screen.
   and audio stay active. With the mirror off, only that same **◑** button stays
   in the right gutter; press it again to turn both displays back on. Tools →
   **DISPLAY & PRIVACY** has the equivalent toggle.
-- On the tested Android 17 / Infinity-X ROM, scrcpy's `SET_DISPLAY_POWER` is
-  acknowledged but ignored by PowerManager. The app sends it first, then uses
-  `cmd display power-off 0` for panel-off and absolute WAKEUP followed by
-  `cmd display power-reset 0` for restore. This powers the physical panel while
-  leaving scrcpy's virtual display active, so the laptop mirror can continue
-  independently. No root or system partition changes are involved.
+- The toggle uses scrcpy's own `SET_DISPLAY_POWER` control message. It changes
+  the physical panel power mode without asking PowerManager to sleep, so the
+  mirror and the control channel (touch and keyboard) stay usable with the panel
+  completely off. Do not enable scrcpy's `stay_awake` (`-w`, server
+  `stay_awake=true`) for this path: it sets `stay_on_while_plugged_in`, which
+  made touch unresponsive while the panel was off on the tested Android 17 ROM.
+  No root or system partition changes are involved.
 - The side panel is built from shared card/button components and scrolls where
   needed; it has compact (288 px) and full (360 px) widths. The layout was
   checked at 1920×1080 and at the 900×560 minimum window size with the phone's
@@ -161,9 +162,9 @@ No floating overlay covers the mirrored phone screen.
   whole side panel; **Ctrl+Shift+C** toggles the gutter buttons. These choices
   are persisted locally.
 - The mirror and casting are reset to ON when a new session starts or the app
-  exits cleanly. Periodic status polls read the **Built-in Screen** state from
-  `dumpsys display`, not the logical `mScreenState`, so a panel-only power-off
-  is not mistaken for a waking phone.
+  exits cleanly. The panel state is owned by the app for the lifetime of the
+  session; scrcpy's server keeps the display off even if Android tries to wake
+  it, and restores it on a normal disconnect or app exit.
 
 ## Audio routing
 
