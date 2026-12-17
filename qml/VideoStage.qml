@@ -7,16 +7,30 @@ import "."
 Item {
     id: stage
 
+    property bool compactControls: false
     readonly property real videoAspect: backend.videoHeight > 0
                                         ? backend.videoWidth / backend.videoHeight : 0.435
     readonly property real shownVideoWidth: backend.streaming && videoAspect > 0
                                            ? Math.min(width, height * videoAspect) : 0
     readonly property real sideGap: Math.max(0, (width - shownVideoWidth) / 2)
     readonly property real sideButtonWidth: Math.min(42, sideGap - 12)
+    readonly property bool sideControlsVisible: backend.streaming && backend.sideControlsVisible && sideGap >= 52
 
     Rectangle {
         anchors.fill: parent
-        color: "#05080B"
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#0A1018" }
+            GradientStop { position: 1.0; color: "#04070B" }
+        }
+    }
+    Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(parent.width * 0.6, 420)
+        height: width
+        radius: width / 2
+        color: "#2A8CFF"
+        opacity: backend.streaming ? 0.0 : 0.05
     }
 
     VideoItem {
@@ -50,8 +64,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: stage.sideGap
-        visible: backend.streaming && backend.mirrorOn && backend.castingOn
-                 && backend.sideControlsVisible && stage.sideGap >= 48
+        visible: backend.streaming && backend.mirrorOn && backend.castingOn && stage.sideControlsVisible
 
         ColumnLayout {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -86,7 +99,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         width: stage.sideGap
-        visible: backend.streaming && backend.sideControlsVisible && stage.sideGap >= 48
+        visible: backend.streaming && stage.sideControlsVisible
 
         ColumnLayout {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -151,21 +164,58 @@ Item {
         }
     }
 
+    // ---- Compact fallback controls (narrow / fullscreen / tiling) ---
+    Rectangle {
+        id: compactBar
+        visible: backend.streaming && !stage.sideControlsVisible && backend.sideControlsVisible
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 14
+        radius: 14
+        color: "#CC161E29"
+        border.color: "#18FFFFFF"
+        border.width: 1
+        implicitWidth: compactRow.implicitWidth + 20
+        implicitHeight: 44
+        z: 20
+
+        RowLayout {
+            id: compactRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            SideButton { glyph: "◁"; tip: "Back"; Layout.preferredWidth: 36; Layout.preferredHeight: 30; visible: backend.mirrorOn && backend.castingOn; onClicked: { backend.handleAndroidKey(4, true, 0); backend.handleAndroidKey(4, false, 0); } }
+            SideButton { glyph: "◉"; tip: "Home"; Layout.preferredWidth: 36; Layout.preferredHeight: 30; visible: backend.mirrorOn && backend.castingOn; onClicked: { backend.handleAndroidKey(3, true, 0); backend.handleAndroidKey(3, false, 0); } }
+            SideButton { glyph: "▣"; tip: "Recents"; Layout.preferredWidth: 36; Layout.preferredHeight: 30; visible: backend.mirrorOn && backend.castingOn; onClicked: { backend.handleAndroidKey(187, true, 0); backend.handleAndroidKey(187, false, 0); } }
+            Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 18; color: "#18FFFFFF"; visible: backend.mirrorOn && backend.castingOn }
+            SideButton { glyph: "−"; tip: "Volume down"; Layout.preferredWidth: 34; Layout.preferredHeight: 30; visible: backend.mirrorOn && backend.castingOn; onClicked: { backend.handleAndroidKey(25, true, 0); backend.handleAndroidKey(25, false, 0); } }
+            SideButton { glyph: "+"; tip: "Volume up"; Layout.preferredWidth: 34; Layout.preferredHeight: 30; visible: backend.mirrorOn && backend.castingOn; onClicked: { backend.handleAndroidKey(24, true, 0); backend.handleAndroidKey(24, false, 0); } }
+            Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 18; color: "#18FFFFFF" }
+            SideButton { glyph: "◐"; tip: backend.screenOn ? "Turn phone screen off (laptop stays on)" : "Turn phone screen on"; active: !backend.screenOn; Layout.preferredWidth: 34; Layout.preferredHeight: 30; visible: backend.mirrorOn && backend.castingOn; onClicked: backend.setScreenOn(!backend.screenOn) }
+            SideButton { glyph: "⧉"; tip: backend.castingOn ? "Pause mirror (privacy)" : "Resume mirror"; active: !backend.castingOn; Layout.preferredWidth: 34; Layout.preferredHeight: 30; visible: backend.mirrorOn; onClicked: backend.setCasting(!backend.castingOn) }
+            SideButton { glyph: "◑"; tip: backend.mirrorOn ? "Blank both displays" : "Turn both displays on"; active: !backend.mirrorOn; Layout.preferredWidth: 34; Layout.preferredHeight: 30; onClicked: backend.setBothDisplaysOn(!backend.mirrorOn) }
+        }
+    }
+
     // ---- Off-state messages -----------------------------------------
     Text {
         anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 360)
         visible: backend.streaming && !backend.mirrorOn
-        text: "Laptop display off\nPress ◑ on the right to turn both displays on"
+        text: "Laptop mirror is hidden\nUse ◑ to turn both displays back on"
         horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
         color: Theme.faint
         font.pixelSize: 12
         font.family: Theme.fontFamily
     }
     Text {
         anchors.centerIn: parent
+        width: Math.min(parent.width - 48, 360)
         visible: backend.streaming && backend.mirrorOn && !backend.castingOn
-        text: "Casting paused\nNothing from the phone is shown here\nPress ⧉ on the right to resume"
+        text: "Mirror paused for privacy\nUse ⧉ to resume"
         horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
         color: Theme.muted
         font.pixelSize: 12
         font.family: Theme.fontFamily
@@ -174,38 +224,51 @@ Item {
     // ---- Placeholder -------------------------------------------------
     ColumnLayout {
         anchors.centerIn: parent
-        spacing: 12
+        spacing: 10
         visible: !backend.streaming
 
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
-            width: 64; height: 64; radius: 20
+            width: 56; height: 56; radius: 16
             color: Theme.surface
             border.color: Theme.border
+            border.width: 1
             Text {
                 anchors.centerIn: parent
                 text: "⌁"
                 color: Theme.accent
-                font.pixelSize: 30
+                font.pixelSize: 24
             }
         }
         Text {
             Layout.alignment: Qt.AlignHCenter
-            text: backend.state === "connecting" ? "Establishing session…" : "No active session"
+            text: backend.state === "connecting" ? "Connecting…" : "No active session"
             color: Theme.text
-            font.pixelSize: 16
+            font.pixelSize: 15
             font.bold: true
             font.family: Theme.fontFamily
         }
         Text {
             Layout.alignment: Qt.AlignHCenter
-            text: backend.usbAvailable ? "USB device detected — press Connect"
-                  : backend.wirelessAvailable ? "Wireless device detected — press Connect"
-                  : backend.mode === "wireless" ? "Wireless ADB lost — check the network, then press Connect"
-                  : "Plug in the phone with USB debugging enabled"
+            Layout.maximumWidth: Math.min(parent.width - 48, 420)
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            text: backend.usbAvailable ? "USB device detected — ready to connect."
+                  : backend.wirelessAvailable ? "Wireless device detected — ready to connect."
+                  : backend.mode === "wireless" ? "Wireless device not found. Check the network, then connect."
+                  : "Plug in the phone with USB debugging enabled."
             color: Theme.muted
-            font.pixelSize: 12
+            font.pixelSize: 11
             font.family: Theme.fontFamily
+        }
+        AppButton {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 150
+            controlHeight: 34
+            primary: (backend.usbAvailable || backend.wirelessAvailable)
+            visible: backend.state !== "connecting"
+            label: (backend.usbAvailable || backend.wirelessAvailable) ? "Connect device" : "Refresh devices"
+            onClicked: (backend.usbAvailable || backend.wirelessAvailable) ? backend.connectDevice() : backend.refresh()
         }
     }
 }

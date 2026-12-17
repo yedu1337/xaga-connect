@@ -2,9 +2,10 @@ import QtQuick
 import "."
 
 Text {
-    color: Theme.faint
-    font.pixelSize: 10
+    color: "#8FA0B2"
+    font.pixelSize: 9
     font.bold: true
-    font.letterSpacing: 1.3
+    font.letterSpacing: 1.2
+    font.capitalization: Font.AllUppercase
     font.family: Theme.fontFamily
 }

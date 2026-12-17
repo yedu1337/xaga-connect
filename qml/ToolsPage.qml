@@ -9,13 +9,18 @@ Flickable {
 
     property string lastClipboard: ""
     property bool compact: false
-    property int buttonHeight: compact ? 30 : 34
-    property int smallButtonHeight: compact ? 28 : 32
+    property int buttonHeight: compact ? 28 : 30
+    property int smallButtonHeight: compact ? 26 : 28
 
     contentWidth: width
     contentHeight: content.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
+
+    ScrollBar.vertical: ScrollBar {
+        policy: ScrollBar.AsNeeded
+        width: 6
+    }
 
     Connections {
         target: backend
@@ -25,37 +30,48 @@ Flickable {
     ColumnLayout {
         id: content
         width: tools.width
-        spacing: tools.compact ? 10 : 14
+        spacing: tools.compact ? 8 : 10
 
         // ---- Clipboard ---------------------------------------------
         AppCard {
             Layout.fillWidth: true
-            pad: tools.compact ? 12 : 16
-            gap: tools.compact ? 8 : 11
-
-            SectionLabel { text: "CLIPBOARD" }
+            pad: tools.compact ? 10 : 12
+            gap: tools.compact ? 6 : 8
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 7
+                SectionLabel { text: "CLIPBOARD"; Layout.fillWidth: true }
+                Text {
+                    text: backend.clipboardSyncEnabled ? "auto-pull on" : "manual"
+                    color: Theme.faint
+                    font.pixelSize: 9
+                    font.family: Theme.fontFamily
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
                 AppButton {
                     Layout.fillWidth: true
                     controlHeight: tools.buttonHeight
-                    label: "Send host clipboard"
+                    label: "Send to phone"
+                    hint: "Uses host clipboard"
                     onClicked: backend.sendHostClipboard()
                 }
                 AppButton {
                     Layout.fillWidth: true
                     controlHeight: tools.buttonHeight
-                    label: "Pull from phone"
+                    label: "Get from phone"
+                    hint: "Pulls phone clipboard"
                     onClicked: backend.pullClipboard()
                 }
             }
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: tools.compact ? 72 : 84
-                radius: 9
+                Layout.preferredHeight: tools.lastClipboard.length > 0 ? (tools.compact ? 64 : 72) : 40
+                radius: 8
                 color: Theme.surface
                 border.color: Theme.border
                 border.width: 1
@@ -66,60 +82,61 @@ Flickable {
                     readOnly: true
                     wrapMode: TextArea.Wrap
                     color: Theme.text
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.family: Theme.fontFamily
-                    placeholderText: "Clipboard from the phone appears here"
-                    placeholderTextColor: Theme.faint
+                    placeholderText: "Phone clipboard will appear here…"
+                    placeholderTextColor: "#5E6C7B"
                     text: tools.lastClipboard
                     background: null
                     selectByMouse: true
                 }
             }
 
-            AppButton {
-                Layout.fillWidth: true
-                visible: tools.lastClipboard.length > 0
-                controlHeight: tools.smallButtonHeight
-                label: "Copy received text to host"
-                onClicked: backend.copyToHostClipboard(tools.lastClipboard)
-            }
-
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 8
+
+                AppButton {
+                    Layout.fillWidth: true
+                    visible: tools.lastClipboard.length > 0
+                    controlHeight: tools.smallButtonHeight
+                    label: "Copy to this computer"
+                    onClicked: backend.copyToHostClipboard(tools.lastClipboard)
+                }
+                Item { Layout.fillWidth: true; visible: tools.lastClipboard.length === 0 }
 
                 Text {
-                    Layout.fillWidth: true
-                    text: "Auto-pull every 5 s"
-                    color: Theme.text
-                    font.pixelSize: 11
+                    text: "Auto-pull 5s"
+                    color: Theme.muted
+                    font.pixelSize: 10
                     font.family: Theme.fontFamily
-                    wrapMode: Text.WordWrap
                 }
                 Switch {
                     checked: backend.clipboardSyncEnabled
                     onToggled: backend.clipboardSyncEnabled = checked
+                    implicitHeight: 24
+                    scale: 0.8
                 }
             }
         }
 
-        // ---- Media -------------------------------------------------
+        // ---- Media & audio -----------------------------------------
         AppCard {
             Layout.fillWidth: true
-            pad: tools.compact ? 12 : 16
-            gap: tools.compact ? 8 : 11
+            pad: tools.compact ? 10 : 12
+            gap: tools.compact ? 6 : 8
 
-            SectionLabel { text: "MEDIA & VOLUME" }
+            SectionLabel { text: "MEDIA & AUDIO" }
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 7
+                spacing: 6
 
                 Repeater {
                     model: [
-                        { label: "Prev", action: "prev" },
-                        { label: "Play / Pause", action: "playpause" },
-                        { label: "Next", action: "next" }
+                        { label: "⏮  Prev", action: "prev" },
+                        { label: "⏯  Play/Pause", action: "playpause" },
+                        { label: "Next  ⏭", action: "next" }
                     ]
                     delegate: AppButton {
                         required property var modelData
@@ -133,18 +150,19 @@ Flickable {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 8
 
                 Text {
-                    text: "🔈"
+                    text: "Volume"
                     color: Theme.muted
-                    font.pixelSize: 14
+                    font.pixelSize: 10
+                    font.family: Theme.fontFamily
                 }
 
                 Slider {
                     id: volumeSlider
                     Layout.fillWidth: true
-                    implicitHeight: 28
+                    implicitHeight: 24
                     from: 0
                     to: Math.max(1, backend.volumeMax)
                     stepSize: 1
@@ -180,43 +198,100 @@ Flickable {
 
                 Text {
                     text: backend.volume < 0 ? "—" : backend.volume + "/" + backend.volumeMax
-                    color: Theme.muted
-                    font.pixelSize: 11
+                    color: Theme.faint
+                    font.pixelSize: 10
                     font.family: "monospace"
+                    Layout.preferredWidth: 42
+                    horizontalAlignment: Text.AlignRight
                 }
             }
 
             Text {
                 Layout.fillWidth: true
                 visible: backend.volumeLocked
-                text: "The phone did not apply the change. Some ROMs block shell volume control entirely."
+                text: "Volume change was not applied on this ROM."
                 color: Theme.warning
-                font.pixelSize: 10
+                font.pixelSize: 9
                 wrapMode: Text.WordWrap
                 font.family: Theme.fontFamily
             }
-        }
-
-        // ---- Transfer ----------------------------------------------
-        AppCard {
-            Layout.fillWidth: true
-            pad: tools.compact ? 12 : 16
-            gap: tools.compact ? 8 : 11
-
-            SectionLabel { text: "FILE TRANSFER" }
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 72
-                radius: 9
+                height: 1
+                color: Theme.border
+                opacity: 0.7
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Text {
+                    text: "Sound"
+                    color: Theme.muted
+                    font.pixelSize: 10
+                    font.family: Theme.fontFamily
+                    Layout.preferredWidth: 42
+                }
+
+                Repeater {
+                    model: [
+                        { id: "phone", label: "Phone" },
+                        { id: "laptop", label: "Laptop" }
+                    ]
+                    delegate: AppButton {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        controlHeight: tools.smallButtonHeight
+                        label: modelData.label
+                        selected: backend.audioMode === modelData.id
+                        onClicked: backend.audioMode = modelData.id
+                    }
+                }
+            }
+        }
+
+        // ---- Files -------------------------------------------------
+        AppCard {
+            Layout.fillWidth: true
+            pad: tools.compact ? 10 : 12
+            gap: tools.compact ? 6 : 8
+
+            SectionLabel { text: "FILES & SCREENSHOT" }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                AppButton {
+                    Layout.fillWidth: true
+                    controlHeight: tools.buttonHeight
+                    label: "Send file to phone"
+                    hint: "Saves to Download"
+                    onClicked: sendDialog.open()
+                }
+                AppButton {
+                    Layout.fillWidth: true
+                    controlHeight: tools.buttonHeight
+                    label: "Save screenshot"
+                    hint: "Capture mirror frame"
+                    onClicked: shotDialog.open()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
                 visible: backend.transferStatus !== "idle" && backend.transferStatus !== "cancelled"
+                implicitHeight: transferCol.implicitHeight + 16
+                radius: 8
                 color: Theme.surface
                 border.color: Theme.border
                 border.width: 1
 
                 ColumnLayout {
+                    id: transferCol
                     anchors.fill: parent
-                    anchors.margins: 10
+                    anchors.margins: 8
                     spacing: 4
 
                     RowLayout {
@@ -225,18 +300,18 @@ Flickable {
                             Layout.fillWidth: true
                             text: backend.transferFileName
                             color: Theme.text
-                            font.pixelSize: 11
+                            font.pixelSize: 10
                             font.family: Theme.fontFamily
                             elide: Text.ElideMiddle
                         }
                         Text {
-                            text: backend.transferStatus === "completed" ? "✓ Done"
-                                : backend.transferStatus === "failed" ? "✗ Failed"
+                            text: backend.transferStatus === "completed" ? "Done"
+                                : backend.transferStatus === "failed" ? "Failed"
                                 : backend.transferProgress + "%"
                             color: backend.transferStatus === "completed" ? Theme.success
                                 : backend.transferStatus === "failed" ? Theme.danger
                                 : Theme.accent
-                            font.pixelSize: 11
+                            font.pixelSize: 10
                             font.bold: true
                             font.family: Theme.fontFamily
                         }
@@ -258,55 +333,26 @@ Flickable {
                                   ? (backend.transferBytes / 1024).toFixed(0) + " KB / "
                                     + (backend.transferTotal / 1024).toFixed(0) + " KB"
                                   : ""
-                            color: Theme.muted
-                            font.pixelSize: 10
+                            color: Theme.faint
+                            font.pixelSize: 9
                             font.family: Theme.fontFamily
                         }
                         Item { Layout.fillWidth: true }
-                        Rectangle {
+                        AppButton {
                             visible: backend.transferStatus === "transferring"
-                            implicitWidth: 52
-                            implicitHeight: tools.smallButtonHeight
-                            radius: 7
-                            color: cancelMa.containsMouse ? Theme.surfaceHover : "transparent"
-                            border.color: Theme.border
-                            border.width: 1
-                            Text {
-                                anchors.centerIn: parent
-                                text: "Cancel"
-                                color: Theme.danger
-                                font.pixelSize: 10
-                                font.family: Theme.fontFamily
-                            }
-                            MouseArea {
-                                id: cancelMa
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: backend.cancelTransfer()
-                            }
+                            Layout.preferredWidth: 64
+                            controlHeight: 24
+                            label: "Cancel"
+                            onClicked: backend.cancelTransfer()
                         }
                     }
                 }
             }
 
-            AppButton {
-                Layout.fillWidth: true
-                controlHeight: tools.buttonHeight
-                label: "Send file to phone…"
-                onClicked: sendDialog.open()
-            }
-            AppButton {
-                Layout.fillWidth: true
-                controlHeight: tools.buttonHeight
-                label: "Save screenshot…"
-                onClicked: shotDialog.open()
-            }
-
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 120
-                radius: 9
+                Layout.preferredHeight: 96
+                radius: 8
                 visible: backend.lastScreenshot.length > 0
                 color: Theme.surface
                 border.color: Theme.border
@@ -318,64 +364,63 @@ Flickable {
                     source: backend.lastScreenshot
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
+                    smooth: true
                 }
             }
         }
 
-        // ---- Audio -------------------------------------------------
+        // ---- Display & privacy -------------------------------------
         AppCard {
             Layout.fillWidth: true
-            pad: tools.compact ? 12 : 16
-            gap: tools.compact ? 8 : 11
+            pad: tools.compact ? 10 : 12
+            gap: tools.compact ? 6 : 8
 
-            SectionLabel { text: "AUDIO OUTPUT" }
+            SectionLabel { text: "PHONE DISPLAY" }
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 7
-
-                Repeater {
-                    model: [
-                        { id: "phone", label: "Phone speaker" },
-                        { id: "laptop", label: "Laptop speakers" }
-                    ]
-                    delegate: AppButton {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        controlHeight: tools.buttonHeight
-                        label: modelData.label
-                        selected: backend.audioMode === modelData.id
-                        onClicked: backend.audioMode = modelData.id
+                spacing: 6
+                Rectangle {
+                    radius: 7
+                    color: "#18232E"
+                    border.color: Theme.border
+                    border.width: 1
+                    implicitHeight: 22
+                    implicitWidth: phoneState.implicitWidth + 14
+                    Text {
+                        id: phoneState
+                        anchors.centerIn: parent
+                        text: "Phone: " + (backend.screenOn ? "On" : "Off")
+                        color: backend.screenOn ? Theme.success : Theme.warning
+                        font.pixelSize: 9
+                        font.family: Theme.fontFamily
                     }
                 }
+                Rectangle {
+                    radius: 7
+                    color: "#18232E"
+                    border.color: Theme.border
+                    border.width: 1
+                    implicitHeight: 22
+                    implicitWidth: laptopState.implicitWidth + 14
+                    Text {
+                        id: laptopState
+                        anchors.centerIn: parent
+                        text: "Laptop: " + (backend.castingOn && backend.mirrorOn ? "Showing" : "Hidden")
+                        color: (backend.castingOn && backend.mirrorOn) ? Theme.success : Theme.warning
+                        font.pixelSize: 9
+                        font.family: Theme.fontFamily
+                    }
+                }
+                Item { Layout.fillWidth: true }
             }
-
-            Text {
-                Layout.fillWidth: true
-                text: backend.audioMode === "laptop"
-                      ? "Phone playback is mirrored to your laptop speakers."
-                      : "Audio plays through the phone's speaker."
-                color: Theme.muted
-                font.pixelSize: 11
-                wrapMode: Text.WordWrap
-                font.family: Theme.fontFamily
-            }
-        }
-
-        // ---- Display -----------------------------------------------
-        AppCard {
-            Layout.fillWidth: true
-            pad: tools.compact ? 12 : 16
-            gap: tools.compact ? 8 : 11
-
-            SectionLabel { text: "DISPLAY & PRIVACY" }
 
             AppButton {
                 Layout.fillWidth: true
                 controlHeight: tools.buttonHeight
                 actionable: backend.streaming
-                label: backend.screenOn ? "Turn phone panel off" : "Turn phone panel on"
-                hint: "Laptop mirror keeps running"
+                label: backend.screenOn ? "Turn phone screen off" : "Turn phone screen on"
+                hint: backend.screenOn ? "Laptop mirror stays on" : "Wake the phone panel"
                 onClicked: backend.setScreenOn(!backend.screenOn)
             }
             AppButton {
@@ -383,20 +428,16 @@ Flickable {
                 controlHeight: tools.buttonHeight
                 actionable: backend.streaming
                 selected: !backend.castingOn
-                label: backend.castingOn ? "Pause casting (privacy)" : "Resume casting"
-                hint: backend.castingOn
-                      ? "Stop decoding; nothing from the phone is shown here"
-                      : "Phone screen stays on; mirror returns"
+                label: backend.castingOn ? "Pause laptop mirror" : "Resume laptop mirror"
+                hint: backend.castingOn ? "Phone stays on; hides video here" : "Show the phone on this computer again"
                 onClicked: backend.setCasting(!backend.castingOn)
             }
             AppButton {
                 Layout.fillWidth: true
                 controlHeight: tools.buttonHeight
                 actionable: backend.streaming
-                label: backend.mirrorOn ? "Blank phone + laptop" : "Turn both displays on"
-                hint: backend.mirrorOn
-                      ? "Sleep the phone and hide the laptop mirror"
-                      : "Restore both from this button or the right gutter"
+                label: backend.mirrorOn ? "Turn both screens off" : "Turn both screens on"
+                hint: backend.mirrorOn ? "Phone panel off + laptop mirror hidden" : "Restore phone panel and laptop mirror"
                 onClicked: backend.setBothDisplaysOn(!backend.mirrorOn)
             }
         }
@@ -404,58 +445,45 @@ Flickable {
         // ---- Status ------------------------------------------------
         AppCard {
             Layout.fillWidth: true
-            pad: tools.compact ? 12 : 16
-            gap: tools.compact ? 8 : 11
-
-            SectionLabel { text: "STATUS" }
+            pad: tools.compact ? 10 : 12
+            gap: 6
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 8
 
-                Text {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    text: backend.batteryLevel < 0
-                          ? "Battery status unavailable"
-                          : (backend.batteryLevel + "%"
-                             + (backend.batteryTemperature > 0
-                                ? " · " + (backend.batteryTemperature / 10).toFixed(1) + "°C" : "")
-                             + (backend.charging ? " · charging" : ""))
-                    color: Theme.text
-                    font.pixelSize: 11
-                    font.family: Theme.fontFamily
-                    wrapMode: Text.WordWrap
-                }
-
-                Rectangle {
-                    implicitWidth: 66
-                    implicitHeight: tools.smallButtonHeight
-                    radius: 7
-                    color: refreshMa.containsMouse ? Theme.surfaceHover : Theme.surface
-                    border.color: Theme.border
-                    border.width: 1
+                    spacing: 2
+                    SectionLabel { text: "DEVICE STATUS" }
                     Text {
-                        anchors.centerIn: parent
-                        text: "Refresh"
+                        Layout.fillWidth: true
+                        text: backend.batteryLevel < 0
+                              ? "Battery status unavailable"
+                              : ("Battery " + backend.batteryLevel + "%"
+                                 + (backend.charging ? " · charging" : "")
+                                 + (backend.batteryTemperature > 0
+                                    ? " · " + (backend.batteryTemperature / 10).toFixed(1) + "°C" : ""))
                         color: Theme.muted
                         font.pixelSize: 10
                         font.family: Theme.fontFamily
+                        wrapMode: Text.WordWrap
                     }
-                    MouseArea {
-                        id: refreshMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            backend.refreshDeviceStatus();
-                            backend.refreshVolume();
-                        }
+                }
+
+                AppButton {
+                    Layout.preferredWidth: 72
+                    controlHeight: tools.smallButtonHeight
+                    label: "Refresh"
+                    onClicked: {
+                        backend.refreshDeviceStatus();
+                        backend.refreshVolume();
                     }
                 }
             }
         }
 
-        Item { Layout.fillHeight: true; implicitHeight: 8 }
+        Item { Layout.preferredHeight: 2 }
     }
 
     FileDialog {

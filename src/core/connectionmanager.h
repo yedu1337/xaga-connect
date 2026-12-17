@@ -49,6 +49,8 @@ class ConnectionManager : public QObject
     Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged)
     Q_PROPERTY(bool sidebarCompact READ sidebarCompact WRITE setSidebarCompact
                NOTIFY sidebarCompactChanged)
+    Q_PROPERTY(int sidebarWidth READ sidebarWidth WRITE setSidebarWidth
+               NOTIFY sidebarWidthChanged)
     Q_PROPERTY(bool sideControlsVisible READ sideControlsVisible WRITE setSideControlsVisible
                NOTIFY sideControlsVisibleChanged)
 
@@ -99,6 +101,8 @@ public:
     QStringList deviceList() const { return m_deviceList; }
     bool sidebarCompact() const { return m_sidebarCompact; }
     Q_INVOKABLE void setSidebarCompact(bool compact);
+    int sidebarWidth() const { return m_sidebarWidth; }
+    Q_INVOKABLE void setSidebarWidth(int width);
     bool sideControlsVisible() const { return m_sideControlsVisible; }
     Q_INVOKABLE void setSideControlsVisible(bool visible);
     int batteryLevel() const { return m_batteryLevel; }
@@ -175,6 +179,7 @@ signals:
     void devicesChanged();
     void wirelessHostChanged();
     void sidebarCompactChanged();
+    void sidebarWidthChanged();
     void sideControlsVisibleChanged();
     void frameReady(const QImage &image);
     void logMessage(const QString &message);
@@ -233,6 +238,7 @@ private:
     QStringList m_deviceList;
     bool m_userDisconnected = false;
     bool m_sidebarCompact = false;
+    int m_sidebarWidth = 320;
     bool m_sideControlsVisible = true;
 
     int m_batteryLevel = -1;

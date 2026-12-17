@@ -10,6 +10,8 @@
         <file>qml/IconButton.qml</file>
         <file>qml/SectionLabel.qml</file>
         <file>qml/SideButton.qml</file>
+        <file>qml/PanelToggle.qml</file>
+        <file>qml/StageFocusToggle.qml</file>
         <file>qml/Theme.qml</file>
         <file>qml/qmldir</file>
     </qresource>

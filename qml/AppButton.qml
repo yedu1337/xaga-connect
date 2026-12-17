@@ -8,29 +8,56 @@ Rectangle {
     property string hint: ""
     property bool selected: false
     property bool actionable: true
-    property int controlHeight: 34
+    property bool primary: false
+    property int controlHeight: 32
     signal clicked()
 
-    implicitHeight: controlHeight
-    radius: 9
-    color: !actionable ? Theme.surfaceAlt
+    implicitHeight: hint.length > 0 ? Math.max(controlHeight, 42) : controlHeight
+    radius: 10
+    gradient: primary ? primaryGradient : null
+    color: primary ? "transparent"
+         : !actionable ? "#18212C"
          : selected ? Theme.accentSoft
-         : (ma.containsMouse ? Theme.surfaceHover : Theme.surfaceAlt)
-    border.color: selected ? Theme.accent : Theme.border
+         : (ma.pressed ? "#243243" : (ma.containsMouse ? Theme.surfaceHover : "#1A2431"))
+    border.color: !actionable ? "#263241"
+                : primary ? "#70A6E6FF"
+                : selected ? "#4A93B0"
+                : (ma.containsMouse ? "#3A4D61" : Theme.border)
     border.width: 1
-    opacity: actionable ? 1.0 : 0.55
+    opacity: actionable ? 1.0 : 0.52
+
+    Gradient {
+        id: primaryGradient
+        GradientStop { position: 0.0; color: ma.pressed ? "#4FC0F2" : (ma.containsMouse ? "#7ADBFF" : "#66D2FF") }
+        GradientStop { position: 1.0; color: ma.pressed ? "#258FC2" : (ma.containsMouse ? "#3AAEE4" : "#2E9FD6") }
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 1
+        height: parent.height / 2
+        radius: button.radius - 1
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: primary ? "#35FFFFFF" : "#10FFFFFF" }
+            GradientStop { position: 1.0; color: "#00FFFFFF" }
+        }
+    }
 
     Column {
         anchors.centerIn: parent
-        width: parent.width - 18
-        spacing: hint.length > 0 ? 2 : 0
+        width: parent.width - 16
+        spacing: hint.length > 0 ? 1 : 0
 
         Text {
             width: parent.width
             text: button.label
-            color: selected ? Theme.accent : (button.actionable ? Theme.text : Theme.faint)
-            font.pixelSize: 12
-            font.bold: selected
+            color: primary ? "#06202D"
+                 : selected ? Theme.accent
+                 : (button.actionable ? Theme.text : Theme.faint)
+            font.pixelSize: 11
+            font.bold: primary || selected
             font.family: Theme.fontFamily
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter
@@ -39,8 +66,8 @@ Rectangle {
             visible: hint.length > 0
             width: parent.width
             text: button.hint
-            color: Theme.muted
-            font.pixelSize: 10
+            color: primary ? "#0D3344" : Theme.faint
+            font.pixelSize: 9
             font.family: Theme.fontFamily
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter

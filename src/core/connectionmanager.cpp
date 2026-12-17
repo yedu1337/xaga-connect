@@ -53,6 +53,7 @@ ConnectionManager::ConnectionManager(QObject *parent)
     m_params.maxFps = persisted.maxFps;
     m_params.bitRate = persisted.bitRate;
     m_sidebarCompact = settings.value(QStringLiteral("ui/sidebarCompact"), false).toBool();
+    m_sidebarWidth = qBound(200, settings.value(QStringLiteral("ui/sidebarWidth"), 320).toInt(), 420);
     m_sideControlsVisible = settings.value(QStringLiteral("ui/sideControlsVisible"), true).toBool();
     m_wirelessHost = settings.value(QStringLiteral("connection/wirelessHost")).toString();
 
@@ -616,6 +617,16 @@ void ConnectionManager::setSidebarCompact(bool compact)
     m_sidebarCompact = compact;
     emit sidebarCompactChanged();
     QSettings().setValue(QStringLiteral("ui/sidebarCompact"), m_sidebarCompact);
+}
+
+void ConnectionManager::setSidebarWidth(int width)
+{
+    width = qBound(200, width, 420);
+    if (m_sidebarWidth == width)
+        return;
+    m_sidebarWidth = width;
+    emit sidebarWidthChanged();
+    QSettings().setValue(QStringLiteral("ui/sidebarWidth"), m_sidebarWidth);
 }
 
 void ConnectionManager::setSideControlsVisible(bool visible)
