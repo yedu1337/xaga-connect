@@ -44,6 +44,7 @@ class ConnectionManager : public QObject
     Q_PROPERTY(int videoHeight READ videoHeight NOTIFY videoSizeChanged)
     Q_PROPERTY(bool usbAvailable READ usbAvailable NOTIFY devicesChanged)
     Q_PROPERTY(bool wirelessAvailable READ wirelessAvailable NOTIFY devicesChanged)
+    Q_PROPERTY(QString wirelessHost READ wirelessHost NOTIFY wirelessHostChanged)
     Q_PROPERTY(QStringList deviceList READ deviceList NOTIFY devicesChanged)
     Q_PROPERTY(bool busy READ isBusy NOTIFY stateChanged)
     Q_PROPERTY(bool sidebarCompact READ sidebarCompact WRITE setSidebarCompact
@@ -94,6 +95,7 @@ public:
     int videoHeight() const { return m_videoH; }
     bool usbAvailable() const { return m_usbAvailable; }
     bool wirelessAvailable() const { return m_wirelessAvailable; }
+    QString wirelessHost() const { return m_wirelessHost; }
     QStringList deviceList() const { return m_deviceList; }
     bool sidebarCompact() const { return m_sidebarCompact; }
     Q_INVOKABLE void setSidebarCompact(bool compact);
@@ -171,6 +173,7 @@ signals:
     void fpsChanged();
     void videoSizeChanged();
     void devicesChanged();
+    void wirelessHostChanged();
     void sidebarCompactChanged();
     void sideControlsVisibleChanged();
     void frameReady(const QImage &image);
@@ -203,6 +206,7 @@ private:
     void updateDevices();
     void maybeAutoConnect();
     void evaluateTransportSwitch();
+    void attemptWirelessConnect(const QString &hostPort, int attemptsLeft, bool quiet);
     QString pickSerial() const;
     static int androidKeycode(int qtKey);
     static int androidMeta(int qtModifiers);
@@ -218,6 +222,7 @@ private:
     QString m_deviceName;
     QString m_serial;
     QString m_error;
+    QString m_wirelessHost;
     QString m_profile = QStringLiteral("balanced");
     ScrcpyServer::Params m_params;
     double m_fps = 0.0;
@@ -265,8 +270,12 @@ private:
     QProcess m_track;
     QTimer m_refreshDebounce;
     QTimer m_switchTimer;
+    QTimer m_linkLossTimer;
+    QTimer m_reconnectTimer;
+    QTimer m_wirelessRetryTimer;
     QTimer m_trackRestart;
     QTimer m_statusTimer;
+    bool m_switching = false;
     QTimer m_volumeStepTimer;
     QTimer m_volumeVerifyTimer;
     QTimer m_clipboardTimeout;

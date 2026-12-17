@@ -72,7 +72,12 @@ bool ScrcpyServer::readExactly(int fd, void *buf, size_t len, int timeoutMs)
     while (got < len) {
         struct pollfd pfd { fd, POLLIN, 0 };
         const int pr = ::poll(&pfd, 1, timeoutMs);
-        if (pr <= 0)
+        if (pr < 0) {
+            if (errno == EINTR)
+                continue;
+            return false;
+        }
+        if (pr == 0)
             return false;
         const ssize_t r = ::recv(fd, p + got, len - got, 0);
         if (r <= 0)
@@ -262,13 +267,13 @@ void ScrcpyServer::tryReadHandshake()
     if (m_process.state() == QProcess::NotRunning) {
         m_connectTimer.stop();
         m_running = false;
-        m_forwardActive = false;
+        // Keep m_forwardActive set so stop() removes the adb forward rule.
         m_ready = false;
         emit failed(QStringLiteral("Server process crashed on start"));
         return;
     }
 
-    if (m_handshakeDeadline.elapsed() > 15000) {
+    if (m_handshakeDeadline.elapsed() > 30000) {
         m_connectTimer.stop();
         m_running = false;
         m_ready = false;
@@ -276,7 +281,7 @@ void ScrcpyServer::tryReadHandshake()
         return;
     }
 
-    const int v = connectLocalhost(m_localPort, 300);
+    const int v = connectLocalhost(m_localPort, 500);
     if (v < 0) {
         // Not ready yet – retry later.
         return;
@@ -285,14 +290,14 @@ void ScrcpyServer::tryReadHandshake()
     // If audio is enabled, the server accepts an audio socket next
     int a = -1;
     if (m_audioEnabled) {
-        a = connectLocalhost(m_localPort, 300);
+        a = connectLocalhost(m_localPort, 500);
         if (a < 0) {
             ::close(v);
             return;
         }
     }
 
-    const int c = connectLocalhost(m_localPort, 300);
+    const int c = connectLocalhost(m_localPort, 500);
     if (c < 0) {
         ::close(v);
         if (a >= 0) ::close(a);
@@ -300,7 +305,7 @@ void ScrcpyServer::tryReadHandshake()
     }
 
     char name[64] = {0};
-    if (!readExactly(v, name, sizeof(name), 3000)) {
+    if (!readExactly(v, name, sizeof(name), 6000)) {
         ::close(v);
         if (a >= 0) ::close(a);
         ::close(c);
@@ -310,7 +315,7 @@ void ScrcpyServer::tryReadHandshake()
     m_deviceName = QString::fromUtf8(name).trimmed();
 
     unsigned char codecBytes[4];
-    if (!readExactly(v, codecBytes, 4, 3000)) {
+    if (!readExactly(v, codecBytes, 4, 6000)) {
         ::close(v);
         if (a >= 0) ::close(a);
         ::close(c);
@@ -322,7 +327,7 @@ void ScrcpyServer::tryReadHandshake()
     // Read audio codec ID if audio is enabled
     if (m_audioEnabled && a >= 0) {
         unsigned char audioCodecBytes[4];
-        if (!readExactly(a, audioCodecBytes, 4, 3000)) {
+        if (!readExactly(a, audioCodecBytes, 4, 6000)) {
             ::close(v);
             ::close(a);
             ::close(c);

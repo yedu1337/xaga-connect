@@ -64,6 +64,14 @@ and is listed as a follow-up in [ROADMAP.md](ROADMAP.md).
 - wireless → USB: if USB appears and mode is not `wireless`, the session is
   restarted on USB after 1200 ms.
 
+A link loss gets a 1200 ms grace period so a just-restored sibling transport
+wins over a lost one.
+
+The enabled wireless host (`ip:5555`) is persisted in
+`connection/wirelessHost` and auto-reconnects on app start, after USB↔Wi-Fi
+switches, and after idle link losses; the Device page has a manual address
+field to reconnect by `ip:5555`.
+
 `mode` is `auto` (prefer USB), `usb` or `wireless`. `auto` also connects when a
 device appears, unless the user explicitly disconnected.
 

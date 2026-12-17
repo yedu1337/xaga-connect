@@ -21,6 +21,9 @@ what actually works today.
 - [x] Quality profiles mapped to real encoder settings
 - [x] Device tracking and USB → Wi-Fi fallback
 - [x] Battery / temperature / charging readout
+- [x] Wireless end-to-end test over `adb tcpip 5555` (one USB pass to
+      enable; then the host is remembered in settings and auto-reconnects
+      over the shared network / hotspot)
 - [x] Screenshot to host file
 - [x] File push to `/sdcard/Download`
 - [x] Media transport keys
@@ -30,8 +33,6 @@ what actually works today.
 
 ## Next
 
-- [ ] **Wireless end-to-end test.** Enable `adb tcpip`, verify streaming and
-      input over Wi-Fi, measure latency, then mark it supported.
 - [x] **Asynchronous session start.** `ScrcpyServer::start()` now uses a QTimer
       to probe for the handshake instead of blocking the UI thread.
 - [x] **Drag and drop file transfer.** `DropArea` added to `VideoStage.qml`.

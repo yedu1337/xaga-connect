@@ -47,6 +47,5 @@ public:
     /** Returns a currently unused local TCP port. */
     static quint16 freePort();
 
-private:
     static Device parseDeviceLine(const QString &line);
 };

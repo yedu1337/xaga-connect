@@ -201,6 +201,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             text: backend.usbAvailable ? "USB device detected — press Connect"
                   : backend.wirelessAvailable ? "Wireless device detected — press Connect"
+                  : backend.mode === "wireless" ? "Wireless ADB lost — check the network, then press Connect"
                   : "Plug in the phone with USB debugging enabled"
             color: Theme.muted
             font.pixelSize: 12

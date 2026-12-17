@@ -94,7 +94,7 @@ buffer fix. Before the fix, the process aborted with
 | Audio Phone/Laptop toggles | three cycles, monitor capture | RMS `0.0 → 6959.2 → 0.0 → 6959.4 → 0.0 → 6959.1`; no reconnect or `audio_start` repeat |
 | Audio subjective latency | human listening | **NOT TESTED** — only objective capture evidence is available |
 | Live profile switch while streaming | change selector mid-session | **PARTIAL** — one attempt logged `Control channel closed by device`; manual restart recovered; clean live switch not re-verified |
-| Wireless | — | **NOT TESTED — REQUIRES PHYSICAL DEVICE / NETWORK CHANGE** |
+| Wireless | phone hotspot + one USB pass | ✅ tested: 89+ fps over TCP, audio, clipboard, screenshot, file push; USB↔Wi-Fi switching and saved-host reconnect verified |
 | Other host resolutions / aspect ratios | — | **NOT TESTED** — layout is proportional and scrollable; verified only at 1920×1080 and the 900×560 logical minimum |
 | Fedora build | — | **NOT TESTED** |
 | Flatpak / packaging | — | **NOT TESTED** |

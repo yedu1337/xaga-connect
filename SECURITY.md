@@ -54,6 +54,9 @@ handshake can control the phone. Therefore:
 - It requires an existing USB connection to issue the command.
 - The UI never enables it automatically.
 - Revert with `adb usb` when finished.
+- The host is persisted (`connection/wirelessHost`) and auto-reconnects
+  on app start or when the TCP transport drops; the Device page shows a
+  manual address field to reconnect to `ip:5555`.
 
 TLS pairing (`adb pair`, mDNS `_adb-tls-pairing._tcp`) is the safer long-term
 path and is on the roadmap.

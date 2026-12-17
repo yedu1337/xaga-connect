@@ -294,15 +294,73 @@ ColumnLayout {
 
         SectionLabel { text: "WIRELESS ADB" }
 
+        Connections {
+            target: backend
+            function onWirelessHostChanged() {
+                if (!wirelessAddress.activeFocus)
+                    wirelessAddress.text = backend.wirelessHost
+            }
+        }
+
         AppButton {
             Layout.fillWidth: true
             controlHeight: devicePage.buttonHeight
-            label: "Enable wireless ADB"
-            onClicked: confirmDialog.open()
+            actionable: backend.usbAvailable || backend.wirelessHost.length > 0
+            label: backend.usbAvailable || !backend.wirelessHost.length
+                   ? "Enable wireless ADB"
+                   : "Reconnect wireless"
+            onClicked: backend.usbAvailable
+                       ? confirmDialog.open()
+                       : backend.connectToHost(backend.wirelessHost)
         }
         Text {
             Layout.fillWidth: true
-            text: "Runs adb tcpip 5555. Unencrypted on your LAN — use only on a trusted network."
+            text: backend.usbAvailable
+                  ? "Runs adb tcpip 5555 over USB. Unencrypted on your network — use only a network you trust."
+                  : (backend.wirelessHost.length
+                     ? "Connects to " + backend.wirelessHost + " automatically when available."
+                     : "Connect the phone over USB once to enable wireless ADB.")
+            color: Theme.faint
+            font.pixelSize: 10
+            font.family: Theme.fontFamily
+            wrapMode: Text.WordWrap
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 7
+
+            TextField {
+                id: wirelessAddress
+                Layout.fillWidth: true
+                implicitHeight: devicePage.buttonHeight
+                placeholderText: "ip:5555"
+                text: backend.wirelessHost
+                color: Theme.text
+                placeholderTextColor: Theme.faint
+                selectByMouse: true
+                verticalAlignment: TextInput.AlignVCenter
+                font.pixelSize: 11
+                font.family: "monospace"
+                leftPadding: 10
+                rightPadding: 10
+                background: Rectangle {
+                    radius: 9
+                    color: Theme.surface
+                    border.color: wirelessAddress.activeFocus ? Theme.accent : Theme.border
+                    border.width: 1
+                }
+            }
+            AppButton {
+                Layout.preferredWidth: 92
+                controlHeight: devicePage.buttonHeight
+                label: "Connect"
+                onClicked: backend.connectToHost(wirelessAddress.text)
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            text: "Phone and laptop must share a Wi-Fi network or the phone's hotspot. Revert with adb usb."
             color: Theme.faint
             font.pixelSize: 10
             font.family: Theme.fontFamily
@@ -327,7 +385,7 @@ ColumnLayout {
             color: Theme.text
             font.family: Theme.fontFamily
             font.pixelSize: 12
-            text: "This runs `adb tcpip 5555` on the phone over USB, which restarts adbd in TCP mode, then connects over your local network.\n\nThe phone and laptop must be on the same Wi-Fi. Wireless ADB is unencrypted on the LAN — only use it on a network you trust. You can revert it with `adb usb`."
+            text: "This runs adb tcpip 5555 on the phone over USB. adbd restarts and the USB link drops briefly, then the app connects over the network and remembers the address.\n\nThe phone and laptop must share a Wi-Fi network or the phone's hotspot. Wireless ADB is unencrypted on that network — only use a network you trust. Revert with adb usb; a phone reboot also reverts it."
         }
     }
 }

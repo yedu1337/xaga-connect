@@ -31,8 +31,8 @@ See [TESTING.md](TESTING.md) for the observed evidence and untested cases.
 | USB screen mirroring (H.264) | ✅ tested; 90 fps profile verified live |
 | Keyboard / mouse / touch / scroll injection | ✅ tested |
 | Phone navigation / power / volume keys | ✅ tested |
-| Auto-connect on plug-in, USB ↔ Wi-Fi switching | ✅ tested (USB path) |
-| Wireless ADB (`adb tcpip`) | ⚠️ implemented, **NOT TESTED** — requires `adb tcpip 5555` |
+| Auto-connect on plug-in, USB ↔ Wi-Fi switching | ✅ tested (USB path and Wi-Fi fallback) |
+| Wireless ADB (`adb tcpip`) | ✅ tested; requires one USB pass, then persists (phone hotspot) |
 | Battery / temperature / charging status | ✅ tested |
 | Screenshot to host file | ✅ tested |
 | Send file to `/sdcard/Download` | ✅ tested, including multi-file and cancellation |
@@ -113,7 +113,8 @@ See [LAUNCHER.md](LAUNCHER.md) for details on rebuilding and updating the launch
 
 Local-only, no telemetry, no cloud, no root. Wireless ADB is unencrypted on the
 LAN and is only enabled after an explicit confirmation. See
-[SECURITY.md](SECURITY.md).
+[SECURITY.md](SECURITY.md). The enabled host is remembered and auto-reconnects
+on start, so one USB pass is enough per device or hotspot.
 
 ## Why not KDE Connect?
 

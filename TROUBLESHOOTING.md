@@ -82,7 +82,12 @@ writable. Pick a directory you own; the file dialog defaults to `~/Pictures`.
 - `adb tcpip 5555` requires a USB connection at the moment it runs.
 - The phone and host must be on the same subnet. Guest Wi-Fi and client
   isolation block the connection.
-- Check the phone's IP: `adb shell ip -4 addr show wlan0`.
+- Check the phone's IP: `adb shell ip -4 addr show ap0` or via the
+  app — it reads all non-loopback IPv4 interfaces and picks the address in
+  the host's subnet.
+- The host is remembered (`connection/wirelessHost`) and auto-reconnects
+  on app start or Wi-Fi hiccup; a manual `ip:5555` address can also be
+  typed in the Device page (WIRELESS ADB card).
 - Revert with `adb usb` if you need the cable back.
 
 ## The window is empty or QML errors appear
