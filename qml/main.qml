@@ -37,7 +37,7 @@ ApplicationWindow {
 
     readonly property bool narrow: width < 980
     readonly property int chromeMargin: cleanMode ? 0 : (narrow ? 6 : 10)
-    readonly property int effectiveSidebarWidth: Math.max(200, Math.min(backend.sidebarWidth, narrow ? 260 : 420))
+    readonly property int effectiveSidebarWidth: Math.max(200, Math.min(backend.sidebarWidth, 420))
 
     function enterCleanMode() {
         if (cleanMode)
@@ -134,19 +134,19 @@ ApplicationWindow {
             Sidebar {
                 id: sidebar
                 anchors.fill: parent
-                compact: root.narrow || backend.sidebarCompact
+                compact: root.narrow || backend.sidebarCompact || root.effectiveSidebarWidth < 262
                 onToggleCompact: backend.setSidebarCompact(!backend.sidebarCompact)
                 onToggleVideoOnly: root.videoOnly = !root.videoOnly
             }
 
-            // Drag handle to resize the sidebar.
+            // Drag handle to resize the sidebar (sits in the seam).
             Rectangle {
                 id: resizeHandle
                 anchors.right: parent.right
-                anchors.rightMargin: -4
+                anchors.rightMargin: -6
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                width: 8
+                width: 6
                 color: "transparent"
                 z: 100
 
@@ -169,7 +169,7 @@ ApplicationWindow {
 
                     onPressed: (mouse) => {
                         pressGlobalX = mapToItem(null, mouse.x, 0).x;
-                        pressWidth = backend.sidebarWidth;
+                        pressWidth = root.effectiveSidebarWidth;
                     }
                     onPositionChanged: (mouse) => {
                         if (!pressed)
@@ -177,6 +177,7 @@ ApplicationWindow {
                         const g = mapToItem(null, mouse.x, 0).x;
                         backend.sidebarWidth = Math.round(pressWidth + (g - pressGlobalX));
                     }
+                    onDoubleClicked: backend.sidebarWidth = 320
                 }
             }
         }

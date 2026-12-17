@@ -92,24 +92,25 @@ Flickable {
                 }
             }
 
+            AppButton {
+                Layout.fillWidth: true
+                visible: tools.lastClipboard.length > 0
+                controlHeight: tools.smallButtonHeight
+                label: "Copy to this computer"
+                onClicked: backend.copyToHostClipboard(tools.lastClipboard)
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
 
-                AppButton {
-                    Layout.fillWidth: true
-                    visible: tools.lastClipboard.length > 0
-                    controlHeight: tools.smallButtonHeight
-                    label: "Copy to this computer"
-                    onClicked: backend.copyToHostClipboard(tools.lastClipboard)
-                }
-                Item { Layout.fillWidth: true; visible: tools.lastClipboard.length === 0 }
-
                 Text {
-                    text: "Auto-pull 5s"
+                    Layout.fillWidth: true
+                    text: "Auto-pull every 5 s"
                     color: Theme.muted
                     font.pixelSize: 10
                     font.family: Theme.fontFamily
+                    elide: Text.ElideRight
                 }
                 Switch {
                     checked: backend.clipboardSyncEnabled
@@ -134,15 +135,16 @@ Flickable {
 
                 Repeater {
                     model: [
-                        { label: "⏮  Prev", action: "prev" },
-                        { label: "⏯  Play/Pause", action: "playpause" },
-                        { label: "Next  ⏭", action: "next" }
+                        { label: "⏮", hint: "Prev", action: "prev" },
+                        { label: "⏯", hint: "Play", action: "playpause" },
+                        { label: "⏭", hint: "Next", action: "next" }
                     ]
                     delegate: AppButton {
                         required property var modelData
                         Layout.fillWidth: true
                         controlHeight: tools.buttonHeight
                         label: modelData.label
+                        hint: modelData.hint
                         onClicked: backend.mediaAction(modelData.action)
                     }
                 }
@@ -162,6 +164,7 @@ Flickable {
                 Slider {
                     id: volumeSlider
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     implicitHeight: 24
                     from: 0
                     to: Math.max(1, backend.volumeMax)
@@ -266,14 +269,14 @@ Flickable {
                 AppButton {
                     Layout.fillWidth: true
                     controlHeight: tools.buttonHeight
-                    label: "Send file to phone"
+                    label: "Send file"
                     hint: "Saves to Download"
                     onClicked: sendDialog.open()
                 }
                 AppButton {
                     Layout.fillWidth: true
                     controlHeight: tools.buttonHeight
-                    label: "Save screenshot"
+                    label: "Screenshot"
                     hint: "Capture mirror frame"
                     onClicked: shotDialog.open()
                 }
@@ -329,6 +332,7 @@ Flickable {
                     RowLayout {
                         Layout.fillWidth: true
                         Text {
+                            Layout.fillWidth: true
                             text: backend.transferBytes > 0
                                   ? (backend.transferBytes / 1024).toFixed(0) + " KB / "
                                     + (backend.transferTotal / 1024).toFixed(0) + " KB"
@@ -336,8 +340,8 @@ Flickable {
                             color: Theme.faint
                             font.pixelSize: 9
                             font.family: Theme.fontFamily
+                            elide: Text.ElideMiddle
                         }
-                        Item { Layout.fillWidth: true }
                         AppButton {
                             visible: backend.transferStatus === "transferring"
                             Layout.preferredWidth: 64
@@ -381,38 +385,49 @@ Flickable {
                 Layout.fillWidth: true
                 spacing: 6
                 Rectangle {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     radius: 7
                     color: "#18232E"
                     border.color: Theme.border
                     border.width: 1
                     implicitHeight: 22
-                    implicitWidth: phoneState.implicitWidth + 14
                     Text {
                         id: phoneState
-                        anchors.centerIn: parent
+                        anchors.fill: parent
+                        anchors.leftMargin: 7
+                        anchors.rightMargin: 7
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
                         text: "Phone: " + (backend.screenOn ? "On" : "Off")
                         color: backend.screenOn ? Theme.success : Theme.warning
                         font.pixelSize: 9
                         font.family: Theme.fontFamily
+                        elide: Text.ElideRight
                     }
                 }
                 Rectangle {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     radius: 7
                     color: "#18232E"
                     border.color: Theme.border
                     border.width: 1
                     implicitHeight: 22
-                    implicitWidth: laptopState.implicitWidth + 14
                     Text {
                         id: laptopState
-                        anchors.centerIn: parent
+                        anchors.fill: parent
+                        anchors.leftMargin: 7
+                        anchors.rightMargin: 7
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
                         text: "Laptop: " + (backend.castingOn && backend.mirrorOn ? "Showing" : "Hidden")
                         color: (backend.castingOn && backend.mirrorOn) ? Theme.success : Theme.warning
                         font.pixelSize: 9
                         font.family: Theme.fontFamily
+                        elide: Text.ElideRight
                     }
                 }
-                Item { Layout.fillWidth: true }
             }
 
             AppButton {

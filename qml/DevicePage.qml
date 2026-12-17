@@ -52,6 +52,7 @@ Flickable {
                     }
                 }
                 Text {
+                    Layout.fillWidth: true
                     text: backend.state === "streaming" ? "Connected"
                         : backend.state === "connecting" ? "Connecting…"
                         : backend.state === "error" ? "Connection error"
@@ -59,8 +60,8 @@ Flickable {
                     color: Theme.muted
                     font.pixelSize: 10
                     font.family: Theme.fontFamily
+                    elide: Text.ElideRight
                 }
-                Item { Layout.fillWidth: true }
                 Rectangle {
                     visible: backend.transport !== "none"
                     implicitWidth: transportLabel.implicitWidth + 14
@@ -104,52 +105,54 @@ Flickable {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 8
                 visible: backend.streaming || backend.batteryLevel >= 0
 
+                Rectangle {
+                    visible: backend.batteryLevel >= 0
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 10
+                    radius: 2
+                    color: "transparent"
+                    border.color: Theme.faint
+                    border.width: 1
+                    Rectangle {
+                        x: 1; y: 1
+                        width: (parent.width - 2) * Math.max(0, Math.min(100, backend.batteryLevel)) / 100
+                        height: parent.height - 2
+                        radius: 1
+                        color: backend.charging ? Theme.success
+                             : backend.batteryLevel <= 15 ? Theme.danger
+                             : Theme.text
+                    }
+                    Rectangle {
+                        anchors.left: parent.right
+                        anchors.leftMargin: 1
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 2; height: 5; radius: 1
+                        color: Theme.faint
+                    }
+                }
                 Text {
-                    visible: backend.streaming
-                    text: backend.videoWidth + "×" + backend.videoHeight + "  ·  " + backend.fps.toFixed(0) + " fps"
+                    visible: backend.batteryLevel >= 0
+                    Layout.fillWidth: backend.batteryLevel >= 0
+                    text: backend.batteryLevel + "%"
+                          + (backend.charging ? " ⚡" : "")
+                          + (backend.batteryTemperature > 0 ? "  " + (backend.batteryTemperature / 10).toFixed(1) + "°C" : "")
                     color: Theme.muted
                     font.pixelSize: 10
                     font.family: Theme.fontFamily
+                    elide: Text.ElideRight
                 }
-                Item { Layout.fillWidth: true }
-                RowLayout {
-                    visible: backend.batteryLevel >= 0
-                    spacing: 6
-                    Rectangle {
-                        Layout.preferredWidth: 22
-                        Layout.preferredHeight: 10
-                        radius: 2
-                        color: "transparent"
-                        border.color: Theme.faint
-                        border.width: 1
-                        Rectangle {
-                            x: 1; y: 1
-                            width: (parent.width - 2) * Math.max(0, Math.min(100, backend.batteryLevel)) / 100
-                            height: parent.height - 2
-                            radius: 1
-                            color: backend.charging ? Theme.success
-                                 : backend.batteryLevel <= 15 ? Theme.danger
-                                 : Theme.text
-                        }
-                        Rectangle {
-                            anchors.left: parent.right
-                            anchors.leftMargin: 1
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 2; height: 5; radius: 1
-                            color: Theme.faint
-                        }
-                    }
-                    Text {
-                        text: backend.batteryLevel + "%"
-                              + (backend.charging ? " ⚡" : "")
-                              + (backend.batteryTemperature > 0 ? "  " + (backend.batteryTemperature / 10).toFixed(1) + "°C" : "")
-                        color: Theme.muted
-                        font.pixelSize: 10
-                        font.family: Theme.fontFamily
-                    }
+                Text {
+                    visible: backend.streaming
+                    Layout.fillWidth: backend.batteryLevel < 0
+                    text: backend.videoWidth + "×" + backend.videoHeight + " · " + backend.fps.toFixed(0) + " fps"
+                    color: Theme.muted
+                    font.pixelSize: 10
+                    font.family: Theme.fontFamily
+                    elide: Text.ElideRight
+                    horizontalAlignment: backend.batteryLevel < 0 ? Text.AlignLeft : Text.AlignRight
                 }
             }
         }
@@ -170,7 +173,7 @@ Flickable {
                     model: [
                         { id: "auto", label: "Auto" },
                         { id: "usb", label: "USB" },
-                        { id: "wireless", label: "Wireless" }
+                        { id: "wireless", label: "Wi-Fi" }
                     ]
                     delegate: AppButton {
                         required property var modelData
@@ -314,7 +317,7 @@ Flickable {
                     font.pixelSize: 9
                     font.family: "monospace"
                     elide: Text.ElideMiddle
-                    Layout.maximumWidth: 140
+                    Layout.maximumWidth: 84
                 }
             }
 
@@ -342,8 +345,9 @@ Flickable {
                 TextField {
                     id: wirelessAddress
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     implicitHeight: devicePage.buttonHeight
-                    placeholderText: "Phone IP, e.g. 10.0.0.5"
+                    placeholderText: "Phone IP"
                     text: backend.wirelessHost
                     color: Theme.text
                     placeholderTextColor: "#5E6C7B"

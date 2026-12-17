@@ -8,4 +8,5 @@ Text {
     font.letterSpacing: 1.2
     font.capitalization: Font.AllUppercase
     font.family: Theme.fontFamily
+    elide: Text.ElideRight
 }

@@ -8,6 +8,7 @@ Item {
 
     property int page: 0
     property bool compact: false
+    readonly property bool tight: width < 272
     signal toggleCompact()
     signal toggleVideoOnly()
 
@@ -34,7 +35,7 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: sidebar.compact ? 10 : 14
+            anchors.margins: sidebar.tight ? 8 : (sidebar.compact ? 10 : 14)
             spacing: sidebar.compact ? 8 : 10
 
             // ---- Brand ------------------------------------------------
@@ -65,9 +66,11 @@ Item {
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    visible: !sidebar.tight
                     spacing: 0
 
                     Text {
+                        Layout.fillWidth: true
                         text: "Xaga Connect"
                         color: Theme.text
                         font.pixelSize: sidebar.compact ? 13 : 15
@@ -76,6 +79,7 @@ Item {
                         elide: Text.ElideRight
                     }
                     Text {
+                        Layout.fillWidth: true
                         visible: !sidebar.compact
                         text: "Your phone, on your desktop"
                         color: Theme.faint
@@ -86,6 +90,7 @@ Item {
                 }
 
                 IconButton {
+                    visible: !sidebar.tight
                     glyph: backend.sideControlsVisible ? "◉" : "○"
                     tip: backend.sideControlsVisible
                          ? "Hide phone controls (Ctrl+Shift+C)"
@@ -99,9 +104,62 @@ Item {
                     onClicked: sidebar.toggleVideoOnly()
                 }
                 IconButton {
+                    visible: !sidebar.tight
                     glyph: sidebar.compact ? "›" : "‹"
                     tip: sidebar.compact ? "Expand panel" : "Compact panel"
                     onClicked: sidebar.toggleCompact()
+                }
+                IconButton {
+                    visible: sidebar.tight
+                    glyph: "⋯"
+                    tip: "More options"
+                    onClicked: overflowMenu.opened ? overflowMenu.close() : overflowMenu.open()
+                }
+            }
+
+            Popup {
+                id: overflowMenu
+                x: sidebar.width - width - 8
+                y: 44
+                width: 190
+                padding: 6
+
+                background: Rectangle {
+                    color: Theme.surfaceAlt
+                    border.color: Theme.border
+                    radius: 10
+                }
+
+                contentItem: Column {
+                    spacing: 4
+
+                    AppButton {
+                        width: parent.width
+                        controlHeight: 30
+                        label: backend.sideControlsVisible ? "Hide phone controls" : "Show phone controls"
+                        onClicked: {
+                            backend.setSideControlsVisible(!backend.sideControlsVisible);
+                            overflowMenu.close();
+                        }
+                    }
+                    AppButton {
+                        width: parent.width
+                        controlHeight: 30
+                        label: sidebar.compact ? "Expand panel layout" : "Compact panel layout"
+                        onClicked: {
+                            sidebar.toggleCompact();
+                            overflowMenu.close();
+                        }
+                    }
+                    AppButton {
+                        width: parent.width
+                        controlHeight: 30
+                        label: "Reset width to 320"
+                        onClicked: {
+                            backend.sidebarWidth = 320;
+                            overflowMenu.close();
+                        }
+                    }
                 }
             }
 
@@ -136,19 +194,24 @@ Item {
 
                             RowLayout {
                                 anchors.centerIn: parent
-                                spacing: 6
+                                width: parent.width - 8
+                                spacing: 5
                                 Text {
+                                    visible: !sidebar.tight
                                     text: modelData.glyph
                                     color: sidebar.page === index ? Theme.accent : Theme.faint
                                     font.pixelSize: 11
                                     font.family: Theme.fontFamily
                                 }
                                 Text {
+                                    Layout.fillWidth: true
                                     text: modelData.label
                                     color: sidebar.page === index ? Theme.text : Theme.muted
                                     font.pixelSize: 11
                                     font.bold: sidebar.page === index
                                     font.family: Theme.fontFamily
+                                    elide: Text.ElideRight
+                                    horizontalAlignment: Text.AlignHCenter
                                 }
                             }
 
